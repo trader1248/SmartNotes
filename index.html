@@ -31,8 +31,8 @@ header{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--gol
 #dot.green{background:#3fbf6f;color:#3fbf6f}
 #dot.red{background:#e05252;color:#e05252}
 
-/* ---------- data ---------- */
-#data{max-width:900px}
+/* ---------- tree ---------- */
+#tree{max-width:900px}
 .node{position:relative}
 .children{margin-left:var(--indent);border-left:1px solid rgba(212,175,55,.14);padding-left:6px}
 .row{display:flex;align-items:center;gap:5px;padding:1px 2px;border-radius:4px;min-height:20px}
@@ -103,7 +103,7 @@ select.pbtn{padding:2px 4px}
   <div id="dot" class="green" title="synced"></div>
 </header>
 
-<div id="data"></div>
+<div id="tree"></div>
 
 <button id="panelToggle" title="顯示 / 隱藏控制列">⚙</button>
 
@@ -206,7 +206,7 @@ async function pushCloud(){
     const r = await fetch(`${SB_URL}/rest/v1/${TABLE}?on_conflict=id`,{
       method:"POST",
       headers:{...SB_HEADERS, Prefer:"resolution=merge-duplicates"},
-      body:JSON.stringify([{id:doc.id, title:doc.title, data:doc, updated_at:new Date().toISOString()}])
+      body:JSON.stringify([{id:doc.id, title:doc.title, tree:doc, updated_at:new Date().toISOString()}])
     });
     if(!r.ok) throw new Error(r.status);
     setDot("green","synced");
@@ -216,11 +216,11 @@ async function pushCloud(){
   }
 }
 async function fetchCloudDoc(id){
-  const q = id ? `id=eq.${encodeURIComponent(id)}&select=data` : `select=data&order=updated_at.desc&limit=1`;
+  const q = id ? `id=eq.${encodeURIComponent(id)}&select=tree` : `select=tree&order=updated_at.desc&limit=1`;
   const r = await fetch(`${SB_URL}/rest/v1/${TABLE}?${q}`,{headers:SB_HEADERS});
   if(!r.ok) throw new Error(r.status);
   const rows = await r.json();
-  return rows.length ? rows[0].data : null;
+  return rows.length ? rows[0].tree : null;
 }
 async function listCloudDocs(){
   const r = await fetch(`${SB_URL}/rest/v1/${TABLE}?select=id,title,updated_at&order=updated_at.desc`,{headers:SB_HEADERS});
@@ -228,7 +228,7 @@ async function listCloudDocs(){
   return r.json();
 }
 
-/* ================= data helpers ================= */
+/* ================= tree helpers ================= */
 function walk(node, fn, depth=0, parent=null){
   fn(node, depth, parent);
   (node.children||[]).forEach(c=>walk(c, fn, depth+1, node));
@@ -249,7 +249,7 @@ function isDescendant(anc, id){
 }
 
 /* ================= render ================= */
-const dataEl = document.getElementById("data");
+const treeEl = document.getElementById("tree");
 const esc = s => (s||"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 const icons = {
@@ -259,9 +259,9 @@ const icons = {
   del:'<svg viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.5h4V4M5 4l.6 9h4.8L11 4M8 6.5v4"/></svg>'
 };
 
-function renderdata(){
-  dataEl.innerHTML="";
-  dataEl.appendChild(renderNode(doc.root));
+function renderTree(){
+  treeEl.innerHTML="";
+  treeEl.appendChild(renderNode(doc.root));
   document.getElementById("docTitle").textContent = doc.title;
 }
 function renderNode(n){
@@ -275,7 +275,7 @@ function renderNode(n){
   const b = document.createElement("span");
   b.className = "bullet" + ((hasBody && n.collapsed) ? " halo" : "");
   b.title = n.collapsed ? "展開" : "摺疊";
-  b.onclick = ()=>{ n.collapsed=!n.collapsed; markDirty(); renderdata(); };
+  b.onclick = ()=>{ n.collapsed=!n.collapsed; markDirty(); renderTree(); };
   row.appendChild(b);
 
   const name = document.createElement("span");
@@ -290,11 +290,11 @@ function renderNode(n){
   acts.className="actions";
   const mk = (html,title,fn)=>{ const x=document.createElement("button"); x.className="abtn"; x.innerHTML=html; x.title=title; x.onclick=fn; acts.appendChild(x); };
   if(n.type==="folder"){
-    mk(icons.folder,"新增子資料夾",()=>{ n.children.push({id:uid(),type:"folder",name:"FOLDER",collapsed:false,color:null,children:[]}); n.collapsed=false; markDirty(); renderdata(); });
-    mk(icons.article,"新增文章卡",()=>{ n.children.push({id:uid(),type:"article",name:"ARTICLE",collapsed:false,color:null,content:"",children:[]}); n.collapsed=false; markDirty(); renderdata(); });
+    mk(icons.folder,"新增子資料夾",()=>{ n.children.push({id:uid(),type:"folder",name:"FOLDER",collapsed:false,color:null,children:[]}); n.collapsed=false; markDirty(); renderTree(); });
+    mk(icons.article,"新增文章卡",()=>{ n.children.push({id:uid(),type:"article",name:"ARTICLE",collapsed:false,color:null,content:"",children:[]}); n.collapsed=false; markDirty(); renderTree(); });
   }
-  mk(icons.color,"文字顏色",e=>{ openPalette(e.target.closest(".abtn"), c=>{ n.color=c; markDirty(); renderdata(); }); });
-  if(n!==doc.root) mk(icons.del,"刪除",()=>{ if(confirm(`刪除「${n.name}」及其內容？`)){ detach(n.id); markDirty(); renderdata(); } });
+  mk(icons.color,"文字顏色",e=>{ openPalette(e.target.closest(".abtn"), c=>{ n.color=c; markDirty(); renderTree(); }); });
+  if(n!==doc.root) mk(icons.del,"刪除",()=>{ if(confirm(`刪除「${n.name}」及其內容？`)){ detach(n.id); markDirty(); renderTree(); } });
   row.appendChild(acts);
   wrap.appendChild(row);
 
@@ -315,7 +315,7 @@ function renderNode(n){
     const srcId = e.dataTransfer.getData("text/id");
     if(!srcId || srcId===n.id) return;
     const src = findNode(srcId); if(!src) return;
-    if(isDescendant(src.node, n.id)) return;               // can't drop into own subdata
+    if(isDescendant(src.node, n.id)) return;               // can't drop into own subtree
     const moved = detach(srcId); if(!moved) return;
     if(mode==="inside"){ n.children.push(moved); n.collapsed=false; }
     else{
@@ -323,7 +323,7 @@ function renderNode(n){
       if(!sib){ n.children.unshift(moved); }               // dropped beside root
       else{ const i=sib.indexOf(n); sib.splice(mode==="before"?i:i+1,0,moved); }
     }
-    markDirty(); renderdata();
+    markDirty(); renderTree();
   });
 
   /* body */
@@ -484,7 +484,7 @@ document.getElementById("rowExpand").addEventListener("click",e=>{
     else n.collapsed = d >= +lvl;
   });
   doc.root.collapsed=false;
-  markDirty(); renderdata();
+  markDirty(); renderTree();
 });
 
 /* ================= exports ================= */
@@ -505,7 +505,7 @@ document.getElementById("fileInput").addEventListener("change",async e=>{
     if(!d.root||!d.title) throw 0;
     if(!d.id) d.id=uid();
     doc=d; localStorage.setItem("sn_docid",doc.id);
-    applySettings(); renderdata(); markDirty();
+    applySettings(); renderTree(); markDirty();
   }catch{ alert("無效的 JSON 檔案（僅接受本應用匯出的完整 JSON）"); }
   e.target.value="";
 });
@@ -551,7 +551,7 @@ document.getElementById("btnExportHtml").onclick=()=>{
 document.getElementById("btnReset").onclick=()=>{
   if(!confirm("清除全部內容並重新開始？（雲端會另存為一份新檔案）")) return;
   doc=freshDoc(); localStorage.setItem("sn_docid",doc.id);
-  applySettings(); renderdata(); markDirty();
+  applySettings(); renderTree(); markDirty();
 };
 
 /* ================= cloud file switcher ================= */
@@ -567,7 +567,7 @@ document.getElementById("btnSwitch").onclick=async()=>{
       d.onclick=async()=>{
         try{
           const t=await fetchCloudDoc(r.id);
-          if(t){ doc=t; localStorage.setItem("sn_docid",doc.id); applySettings(); renderdata(); idbSet("doc",JSON.parse(JSON.stringify(doc))); setDot("green","synced"); }
+          if(t){ doc=t; localStorage.setItem("sn_docid",doc.id); applySettings(); renderTree(); idbSet("doc",JSON.parse(JSON.stringify(doc))); setDot("green","synced"); }
           overlay.style.display="none";
         }catch{ alert("載入失敗"); }
       };
@@ -590,7 +590,7 @@ document.getElementById("panelToggle").onclick=()=>document.getElementById("pane
   else { doc=freshDoc(); }
   if(!doc.settings) doc.settings=freshDoc().settings;
   localStorage.setItem("sn_docid",doc.id);
-  applySettings(); renderdata();
+  applySettings(); renderTree();
   if(!loaded) markDirty(); else { idbSet("doc",JSON.parse(JSON.stringify(doc))); setDot("green","synced"); }
 })();
 </script>
