@@ -198,7 +198,7 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
 #hlpal .hlrow{display:grid;grid-template-columns:repeat(4,auto);gap:4px}
 #hlpal .hl{display:flex;align-items:center;gap:5px;padding:3px 7px 3px 4px;border-radius:5px;cursor:pointer;font-size:11px;color:var(--text);white-space:nowrap}
 #hlpal .hl:hover{background:rgba(255,255,255,.06)}
-#hlpal .hl i{display:block;font-style:normal;font-size:11px;line-height:16px;padding:0 4px;border-radius:3px;color:var(--text)}
+#hlpal .hl i{display:block;font-style:normal;font-size:11px;line-height:16px;padding:0 4px;border-radius:2px;font-weight:600}
 #hlpal .hlclear{margin-top:5px;padding:3px 6px;border-top:1px solid rgba(212,175,55,.15);color:var(--muted);font-size:11px;cursor:pointer;border-radius:4px}
 #hlpal .hlclear:hover{color:var(--gold)}
 
@@ -787,15 +787,20 @@ function listShift(rte,dir,save){
 }
 
 /* ---------- highlighter ---------- */
-/* Opaque, low-lightness tints (OKLCH L≈0.36): light body text stays ≥ 8:1 contrast,
-   gold / teal / yellow coloured text ≥ 4.9:1, and each tint is still clearly visible on the card.
-   A brighter edge underneath reads like a real marker stroke. */
-const HL=[["金箔","rgb(75, 59, 0)","#a08318"],["杏橙","rgb(89, 51, 10)","#b9742e"],["珊瑚","rgb(94, 44, 37)","#c4685a"],["櫻粉","rgb(91, 43, 63)","#bd658a"],
-          ["薰衣","rgb(67, 51, 94)","#9274c3"],["天青","rgb(12, 65, 96)","#338fc7"],["薄荷","rgb(0, 73, 59)","#009d82"],["嫩綠","rgb(43, 70, 27)","#669649"]];
-/* v4 highlights are shown with the matching new tint (saved in the new form the next time that card is edited) */
+/* Paper-style highlighter: bright fluorescent fills with dark ink on top, as on a printed page.
+   Ink on every fill ≥ 8.5:1 contrast; links inside a highlight use a deep navy (≥ 5:1). */
+const HL_INK="#1d1a12", HL_LINK="#0a2f6b";
+const HL=[["檸檬黃","rgb(255, 241, 118)"],["杏橙","rgb(255, 192, 120)"],["珊瑚","rgb(255, 154, 139)"],["櫻粉","rgb(255, 158, 207)"],
+          ["薰衣","rgb(211, 184, 255)"],["天青","rgb(143, 216, 255)"],["薄荷","rgb(142, 240, 200)"],["嫩綠","rgb(198, 243, 107)"]];
+/* highlights made in v4 and v5 are shown in the matching new colour (saved in the new form the next time that card is edited) */
 const HL_LEGACY={"rgba(212, 175, 55, 0.3)":0,"rgba(240, 150, 80, 0.3)":1,"rgba(240, 110, 110, 0.28)":2,"rgba(235, 120, 180, 0.28)":3,
-                 "rgba(160, 140, 240, 0.32)":4,"rgba(80, 170, 240, 0.3)":5,"rgba(60, 200, 160, 0.28)":6,"rgba(150, 200, 90, 0.3)":7};
-const hlCss=sel=>HL.map(([,c,e])=>`${sel} span[style*="background-color: ${c}"]{box-shadow:inset 0 -1.5px 0 ${e};border-radius:3px;padding:0 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}`).join("\n");
+                 "rgba(160, 140, 240, 0.32)":4,"rgba(80, 170, 240, 0.3)":5,"rgba(60, 200, 160, 0.28)":6,"rgba(150, 200, 90, 0.3)":7,
+                 "rgb(75, 59, 0)":0,"rgb(89, 51, 10)":1,"rgb(94, 44, 37)":2,"rgb(91, 43, 63)":3,
+                 "rgb(67, 51, 94)":4,"rgb(12, 65, 96)":5,"rgb(0, 73, 59)":6,"rgb(43, 70, 27)":7};
+const hlCss=sel=>HL.map(([,c])=>{ const t=`${sel} span[style*="background-color: ${c}"]`;
+  return `${t}{color:${HL_INK}!important;border-radius:2px;padding:0 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+${t} *{color:inherit!important}
+${t} a,${t} a *{color:${HL_LINK}!important;text-decoration-color:currentColor}`; }).join("\n");
 document.head.appendChild(Object.assign(document.createElement("style"),{textContent:hlCss(".rte")}));
 function upgradeHighlights(root){
   root.querySelectorAll('span[style*="background-color"]').forEach(sp=>{ const i=HL_LEGACY[sp.style.backgroundColor]; if(i!==undefined) sp.style.backgroundColor=HL[i][1]; });
@@ -803,7 +808,7 @@ function upgradeHighlights(root){
 const hlpal=document.getElementById("hlpal"); let hlCb=null;
 (function buildHl(){
   const row=document.createElement("div"); row.className="hlrow";
-  HL.forEach(([nm,c,e])=>{ const d=document.createElement("div"); d.className="hl"; d.dataset.c=c; d.innerHTML=`<i style="background:${c};box-shadow:inset 0 -1.5px 0 ${e}">文</i>${nm}`; row.appendChild(d); });
+  HL.forEach(([nm,c])=>{ const d=document.createElement("div"); d.className="hl"; d.dataset.c=c; d.innerHTML=`<i style="background:${c};color:${HL_INK}">文</i>${nm}`; row.appendChild(d); });
   const clr=document.createElement("div"); clr.className="hlclear"; clr.dataset.c=""; clr.textContent="清除底色";
   hlpal.append(row,clr);
   hlpal.addEventListener("mousedown",e=>e.preventDefault());       // keep the text selection
