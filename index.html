@@ -81,6 +81,12 @@ header{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--gol
 .rte a,.rv a,.msg a{color:#5bc8f5;text-decoration:underline;text-underline-offset:2px}
 .toolbar{position:absolute;top:-11px;right:6px;display:flex;gap:1px;background:var(--bg);border:1px solid var(--gold-dim);border-radius:5px;padding:1px 2px;opacity:0;transition:opacity .12s}
 .card:hover .toolbar,.card:focus-within .toolbar{opacity:1}
+/* toolbar sits on the card-name row, right-aligned to the card's right edge */
+.node[data-type="article"]:has(>.card)>.row{max-width:calc(var(--cardw) + 23px)}
+.toolbar.rowtb{position:static;flex:none;margin-left:auto;align-self:center;padding:0 2px}
+.toolbar.rowtb .tbtn{padding-top:1px;padding-bottom:1px}
+.node:is(:has(>.row:hover),:has(>.card:hover),:has(>.card:focus-within))>.row>.toolbar.rowtb{opacity:1}
+.row .name{min-width:0}
 .tbtn{border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:11px;padding:2px 4px;border-radius:3px;font-family:inherit}
 .tbtn:hover{color:var(--gold);background:rgba(212,175,55,.12)}
 .tbtn.ai{color:var(--ai)}
@@ -207,6 +213,23 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
 #toast.show{opacity:1}
 @keyframes spin{to{transform:rotate(360deg)}}
 .spin{display:inline-block;width:9px;height:9px;border:1.5px solid var(--ai);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px;margin-right:4px}
+/* ---------- Gemini 關鍵概念 ---------- */
+.abtn.ki:hover{color:#8ab4f8;background:rgba(138,180,248,.14)}
+.abtn.ki.busy{color:#8ab4f8}
+.row:has(.abtn.ki.busy) .actions{opacity:1}
+@media (prefers-reduced-motion:no-preference){ .abtn.ki.busy svg{animation:kipulse 1.1s ease-in-out infinite} }
+@keyframes kipulse{50%{opacity:.3}}
+.rte .kidea,.kidea{color:var(--text)!important;border-left:2px solid rgba(138,180,248,.55);padding:3px 0 3px 10px;margin:0 0 10px}
+.rte .kidea p,.kidea p{margin:0 0 .85em;line-height:1.6;color:var(--text)!important}
+.kidea b{color:#f2ead2}
+.rte .kidea li,.kidea li{color:var(--text)!important;line-height:1.55;margin:0 0 .35em}
+.rte .kidea,.kidea{margin-left:-6px;padding-left:4px}   /* bullets line up with the card's own bullets; the blue bar sits in the gutter */
+.kidea>ul{margin:0 0 4px}
+.kidea hr{border:none;border-top:1px dashed rgba(138,180,248,.35);margin:10px 0}
+.rte .kidea .kmeta,.kidea .kmeta{font-size:10px;color:var(--muted)!important;margin:2px 0 0;line-height:1.3}
+.kidea .srcs{border-top-color:rgba(138,180,248,.25);margin-bottom:4px}
+.kidea.live{border-left-style:dashed}
+.kidea.live .status{color:#8ab4f8;font-size:11px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
 </style>
 </head>
 <body>
@@ -284,7 +307,7 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
     <div id="chatLog"><div class="empty" id="chatEmpty">整份筆記已作為背景提供給模型。可直接問:「這份筆記最弱的論點是什麼?」,「把 A 與 B 的底層邏輯對齊」。<br>開啟「聯網」後,Claude 會按白名單搜尋並附上來源。<br>回答可一鍵存為卡片,放在目前焦點節點之下。</div></div>
     <div class="chatin">
       <div class="chatopts">
-        <label title="僅 Claude API 支援"><input type="checkbox" id="optWeb"> 聯網搜尋</label>
+        <label title="Claude 或 Gemini 可用;本地模式不支援"><input type="checkbox" id="optWeb"> 聯網搜尋</label>
         <span class="sp"></span>
         <span id="focusLbl"></span>
         <button class="abtn" id="btnChatClear" title="清除對話">清除</button>
@@ -510,6 +533,7 @@ const icons = {
   article:'<svg viewBox="0 0 16 16"><path d="M4 2h6l3 3v9H4z"/><path d="M6 12h4M8 8v0M6 8h4"/></svg>',
   color:'<svg viewBox="0 0 16 16"><path d="M8 2 12.5 12.5H3.5z"/><path d="M2 15h12"/></svg>',
   del:'<svg viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.5h4V4M5 4l.6 9h4.8L11 4M8 6.5v4"/></svg>',
+  idea:'<svg viewBox="0 0 16 16"><path d="M5.6 10.6A4.3 4.3 0 1 1 10.4 10.6c-.5.4-.8 1-.8 1.6H6.4c0-.6-.3-1.2-.8-1.6z"/><path d="M6.5 14.2h3"/></svg>',
   spark:'<svg viewBox="0 0 16 16"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6z"/></svg>',
   indent:'<svg viewBox="0 0 16 16"><path d="M7 4h7M7 8h7M7 12h7M2 5.5 4.5 8 2 10.5"/></svg>',
   outdent:'<svg viewBox="0 0 16 16"><path d="M7 4h7M7 8h7M7 12h7M4.5 5.5 2 8l2.5 2.5"/></svg>',
@@ -556,6 +580,7 @@ function renderNode(n){
   }
   mk(icons.color,"標題顏色",e=>{ openPalette(e.target.closest(".abtn"), c=>{ n.color=c; markDirty(); renderTree(); }, true); });
   mk(icons.spark,"✦ Claude:拆解,連結,質疑…",e=>openAiMenu(e.target.closest(".abtn"), n),"ai");
+  if(n.type==="article") mk(icons.idea, kiRuns.has(n.id)?"停止生成關鍵概念":"Gemini 關鍵概念:以卡片名稱為概念,生成五段短文並存入卡片頂部", ()=>runKeyIdea(n), "ki"+(kiRuns.has(n.id)?" busy":""));
   if(n!==doc.root) mk(icons.del,"刪除",()=>{ if(confirm(`刪除「${n.name}」及其內容？`)){ checkpoint(`刪除「${n.name}」`); detach(n.id); markDirty(); renderTree(); } });
   row.appendChild(acts);
   wrap.appendChild(row);
@@ -592,7 +617,9 @@ function renderNode(n){
   /* body */
   if(!n.collapsed){
     if(n.type==="article"){
-      wrap.appendChild(renderCard(n));
+      const card=renderCard(n), tb=card.querySelector(":scope>.toolbar");
+      if(tb){ tb.classList.add("rowtb"); row.appendChild(tb); }   // same line as the card name: never covers the text
+      wrap.appendChild(card);
     }
     if(n.children && n.children.length){
       const ch=document.createElement("div"); ch.className="children";
@@ -708,7 +735,9 @@ function renderCard(n){
   rte.addEventListener("mousemove",e=>{ if(tip.style.display==="block"){ tip.style.left=(e.clientX+10)+"px"; tip.style.top=(e.clientY+14)+"px"; } });
   rte.addEventListener("mouseout",e=>{ if(e.target.closest("a")) tip.style.display="none"; });
 
-  card.appendChild(tb); card.appendChild(rte);
+  card.appendChild(tb);
+  if(kiRuns.has(n.id)){ const lv=document.createElement("div"); lv.className="kidea live"; card.appendChild(lv); queueMicrotask(()=>kiPaint(n.id)); }
+  card.appendChild(rte);
   return card;
 }
 function enclosingLink(scope){
@@ -1055,14 +1084,16 @@ const MODELS=[
   ["claude-fable-5-2","Fable 5.2 — 最強推理,最貴"]
 ];
 const PRICE={"claude-fable-5-2":[8,40],"claude-opus-5-5":[4,20],"claude-sonnet-5-5":[2,10],"claude-haiku-5-5":[0.1,0.5]};
-const aiCfg=Object.assign({provider:"claude",apiKey:"",model:"claude-opus-5-5",effort:"medium",web:false,
+const aiCfg=Object.assign({provider:"claude",apiKey:"",model:"claude-opus-5-5",effort:"medium",web:false,gemKey:"",gemModel:"gemini-3.1-pro-preview",kiModel:"gemini-4-argon",
   domains:"",lmUrl:"http://localhost:1234/v1",lmModel:""}, (()=>{ try{ return JSON.parse(localStorage.getItem(AI_LS)||"{}"); }catch{ return {}; } })());
 function saveAiCfg(){ localStorage.setItem(AI_LS, JSON.stringify(aiCfg)); updBadge(); }
 const aiBadge=document.getElementById("aiBadge");
 function updBadge(){
   const m=MODELS.find(x=>x[0]===aiCfg.model);
-  aiBadge.textContent = aiCfg.provider==="local" ? "本地" : (m ? m[1].split(" — ")[0] : aiCfg.model);
-  aiBadge.title = aiCfg.provider==="local" ? `LM Studio · ${aiCfg.lmModel||"(已載入的模型)"} · 資料不離開本機` : `Claude API · ${aiCfg.model} · effort ${aiCfg.effort}`;
+  const gm=GEM_MODELS.find(x=>x[0]===aiCfg.gemModel);
+  aiBadge.textContent = aiCfg.provider==="local" ? "本地" : aiCfg.provider==="gemini" ? (gm ? gm[1].split(" — ")[0] : aiCfg.gemModel) : (m ? m[1].split(" — ")[0] : aiCfg.model);
+  aiBadge.title = aiCfg.provider==="local" ? `LM Studio · ${aiCfg.lmModel||"(已載入的模型)"} · 資料不離開本機` : aiCfg.provider==="gemini" ? `Gemini API · ${aiCfg.gemModel}` : `Claude API · ${aiCfg.model} · effort ${aiCfg.effort}`;
+  const bc=document.getElementById("btnChat"); bc.textContent="✦ "+(aiCfg.provider==="local"?"本地 AI":aiName()); bc.title=`開啟 ${aiName()} 對話 (⌘J)`;
   const w=document.getElementById("optWeb"); w.disabled = aiCfg.provider==="local"; w.checked = aiCfg.provider!=="local" && aiCfg.web;
 }
 
@@ -1149,6 +1180,7 @@ function openAiMenu(anchor, n){
 /* ---------- provider calls ---------- */
 function needKey(){
   if(aiCfg.provider==="claude" && !aiCfg.apiKey){ openSettings("請先填入 Claude API key(只存於此瀏覽器)。"); return true; }
+  if(aiCfg.provider==="gemini" && !aiCfg.gemKey){ openSettings("請先填入 Gemini API key(只存於此瀏覽器)。"); return true; }
   return false;
 }
 function claudeHeaders(){
@@ -1169,6 +1201,7 @@ function extractJSON(s){
   throw new Error("模型回傳的不是有效 JSON:\n"+s.slice(0,400));
 }
 async function aiJSON(prompt, schema, signal){
+  if(aiCfg.provider==="gemini") return gemJSON(prompt, schema, signal);
   if(aiCfg.provider==="local"){
     const r=await fetch(`${aiCfg.lmUrl.replace(/\/$/,"")}/chat/completions`,{method:"POST",signal,headers:{"content-type":"application/json"},
       body:JSON.stringify({model:aiCfg.lmModel||undefined,stream:false,
@@ -1197,6 +1230,179 @@ function costLine(usage, model, searches){
   return s;
 }
 
+
+/* ---------- Gemini (Google AI Studio API key) ---------- */
+const GEM_MODELS=[
+  ["gemini-3.1-pro-preview","Gemini 3.1 Pro — 預設,Pro 級推理"],
+  ["gemini-4-argon","Gemini 4 Argon — Google 最強旗艦"],
+  ["gemini-pro-latest","Gemini Pro latest — 自動指向最新 Pro"],
+  ["gemini-3.8-flash","Gemini 3.8 Flash — 較快較省"]
+];
+PRICE["gemini-3.1-pro-preview"]=[2,12];
+const GEM_BASE="https://generativelanguage.googleapis.com/v1beta/models/";
+const GEM_JSON_LS="sn_gem_jsonmode";
+function aiName(){ return aiCfg.provider==="gemini"?"Gemini":aiCfg.provider==="local"?"本地模型":"Claude"; }
+function curModel(){ return aiCfg.provider==="gemini"?aiCfg.gemModel:aiCfg.provider==="local"?(aiCfg.lmModel||"local"):aiCfg.model; }
+function gemHeaders(){ return {"content-type":"application/json","x-goog-api-key":aiCfg.gemKey}; }
+function gemSystem(){ return {parts:[{text:SYS+"\n\n"+outlineText()}]}; }
+function gemUsage(u){ u=u||{}; const cached=u.cachedContentTokenCount||0;
+  return {input_tokens:Math.max(0,(u.promptTokenCount||0)-cached),cache_read_input_tokens:cached,output_tokens:(u.candidatesTokenCount||0)+(u.thoughtsTokenCount||0)}; }
+const gemText=c=>((c&&c.content&&c.content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join("");
+async function gemError(r){
+  let raw=""; try{ const j=await r.json(); raw=j.error?.message||JSON.stringify(j); }catch{}
+  let m=`HTTP ${r.status}${raw?": "+raw:""}`;
+  if(/API key/i.test(raw)) m+="\n→ API key 無效,請在 AI 設定中檢查。";
+  else if(r.status===403) m+="\n→ 這個 API key 沒有權限,或此模型未對你的帳戶開放。";
+  else if(r.status===404) m+="\n→ 找不到此模型,請在 AI 設定中換一個模型 ID。";
+  else if(r.status===429) m+="\n→ 已達用量上限(免費層額度很低),請稍後再試,或在 Google AI Studio 啟用付費。";
+  const e=new Error(m); e.status=r.status; e.raw=raw; return e;
+}
+const gemFetch=(url,opts)=>fetch(url,opts).catch(e=>{ if(e.name==="AbortError") throw e; throw new Error("無法連線 Gemini API:"+e.message); });
+/* JSON output: the REST field for schemas is changing, so try the current form first and fall back */
+function gemJsonConfig(mode,schema){
+  if(mode==="format") return {responseFormat:{text:{mimeType:"application/json",schema}}};
+  if(mode==="jsonschema") return {responseMimeType:"application/json",responseJsonSchema:schema};
+  return {responseMimeType:"application/json"};
+}
+async function gemJSON(prompt,schema,signal){
+  const order=[localStorage.getItem(GEM_JSON_LS)||"format","format","jsonschema","plain"].filter((x,i,a)=>a.indexOf(x)===i);
+  let lastErr=null;
+  for(const mode of order){
+    const text=prompt+(mode==="plain"?"\n\n只輸出符合以下 JSON Schema 的 JSON 物件,不要任何其他文字:\n"+JSON.stringify(schema):"");
+    const r=await gemFetch(GEM_BASE+encodeURIComponent(aiCfg.gemModel)+":generateContent",{method:"POST",signal,headers:gemHeaders(),
+      body:JSON.stringify({systemInstruction:gemSystem(),contents:[{role:"user",parts:[{text}]}],generationConfig:gemJsonConfig(mode,schema)})});
+    if(!r.ok){ const e=await gemError(r); if(r.status===400 && !/API key/i.test(e.raw)){ lastErr=e; continue; } throw e; }
+    try{ localStorage.setItem(GEM_JSON_LS,mode); }catch{}
+    const j=await r.json(); const c=j.candidates&&j.candidates[0];
+    if(!c) throw new Error("Gemini 沒有回應"+(j.promptFeedback&&j.promptFeedback.blockReason?`(被安全設定擋下:${j.promptFeedback.blockReason})`:""));
+    if(c.finishReason && !/^(STOP|FINISH_REASON_UNSPECIFIED)$/.test(c.finishReason)) throw new Error(`回應未完成(finishReason: ${c.finishReason})`);
+    return {data:extractJSON(gemText(c)), usage:gemUsage(j.usageMetadata), model:j.modelVersion||aiCfg.gemModel};
+  }
+  throw lastErr||new Error("Gemini 請求失敗");
+}
+function toGemContents(messages){
+  return messages.map(m=>{
+    const t=typeof m.content==="string"?m.content:(Array.isArray(m.content)?m.content.filter(b=>b&&b.type==="text").map(b=>b.text).join(""):"");
+    return {role:m.role==="assistant"?"model":"user",parts:[{text:t||"(空白)"}]};
+  });
+}
+async function gemStream(messages,onUpdate,signal){
+  const contents=toGemContents(messages);
+  let useTools=!!aiCfg.web, r;
+  for(;;){
+    const body={systemInstruction:gemSystem(),contents}; if(useTools) body.tools=[{google_search:{}}];
+    r=await gemFetch(GEM_BASE+encodeURIComponent(aiCfg.gemModel)+":streamGenerateContent?alt=sse",{method:"POST",signal,headers:gemHeaders(),body:JSON.stringify(body)});
+    if(!r.ok){ const e=await gemError(r); if(useTools && r.status===400 && !/API key/i.test(e.raw)){ useTools=false; toast("此模型不接受 Google 搜尋接地,已改為不聯網回答"); continue; } throw e; }
+    break;
+  }
+  let text="", thinking=false, finish=null, usage={}; const srcs=[], seen=new Set(), queries=[];
+  for await (const d of sse(r)){
+    let ev; try{ ev=JSON.parse(d); }catch{ continue; }
+    if(ev.error) throw new Error(ev.error.message||"Gemini 串流錯誤");
+    const c=ev.candidates&&ev.candidates[0];
+    if(c){
+      ((c.content&&c.content.parts)||[]).forEach(p=>{ if(p.thought) thinking=true; else if(p.text){ text+=p.text; thinking=false; } });
+      const gm=c.groundingMetadata;
+      if(gm){ (gm.webSearchQueries||[]).forEach(q=>{ if(!queries.includes(q)) queries.push(q); });
+        (gm.groundingChunks||[]).forEach(ch=>{ const w=ch.web; if(w&&w.uri&&!seen.has(w.uri)){ seen.add(w.uri); srcs.push({url:w.uri,title:w.title||w.uri}); } }); }
+      if(c.finishReason) finish=c.finishReason;
+    }
+    if(ev.usageMetadata) usage=gemUsage(ev.usageMetadata);
+    onUpdate({text,srcs,queries,thinking});
+  }
+  return {text,srcs,queries,usage,finish,searched:useTools};
+}
+
+/* ---------- Gemini 關鍵概念 (card-name → five-paragraph key idea, saved at the top of the card) ---------- */
+const KI_PROMPT="讓用戶在 30 秒內掌握一個概念,並知道下一步最值得想甚麼,價值在篩選,不在齊全。先鎖定概念:用戶貼上長文時,取當中最具承載力的一個;一次給多個概念時,每個各寫一篇,以分隔線隔開;概念有歧義時,取最合理的解釋,並在第一段用一句陳述句說明所取的是哪一個。再判斷用戶想用它決定,解釋或建立的事,先看他明說的,再看對話脈絡,沒有線索就取最合理的推斷並寫進第五段,讓他一眼可糾正,不要停下來提問。概念屬新近,不熟悉或涉及現況(產品,政策,數據,人事)時,先搜尋再寫,並只在文後附必要來源;成熟概念直接作答;無法查證的內容要標明,不可臆測。輸出以繁體書面語寫成,不論用戶以何種語言輸入,全文約 300 字,剛好五段,段間空一行,每段一個要點,二至四句短句,約 50 至 70 字,一句只講一件事:第一段寫定義,概念名連原文在句中自然帶出並加粗;第二段寫機制,即它為何成立;第三段寫應用,即對用戶意圖的最大影響,何時用和怎樣用;第四段寫陷阱,即它何時失效或最常見的誤用,以及如何應對;第五段點出用戶意圖,只給一個更值得探索的概念,不列備選,說明為何它更重要,最後用陳述句以一個具體的下一步行動作結。若某概念有更關鍵的事實,第二至第四段可按重要性取代預設角度,但五段不可重疊。選第五段的概念時,它必須比原概念對用戶的意圖更有槓桿,而不只是相關,依次測試上游(原概念只是某個更根本原理的特例,就選那個原理),瓶頸(完全掌握原概念後仍令用戶達不到目的的因素)和反面(會推翻或限制原概念用法的概念),取對目的影響最大的一個,避免同義詞,子分類,以及「系統思考」這類放諸四海皆準的答案,除非能說出具體關聯。版面不用編號,項目符號或標題,段首不放小標題,也不用「粗體詞加冒號」開頭,不寫出「定義」「機制」等字眼作標示,每段直接以完整句子開始,並在句中加粗一至兩處重要概念,只粗關鍵詞或短語,不粗整句。全文只用陳述句或祈使句,不出現問號,設問,反問,自問自答或向用戶的提問,也不用藏在句中的問題,例如「要先問自己」「值得想想為何」「是強還是弱」;想引導思考時改寫成判斷或行動,例如把「你能說出利潤來源嗎」改為「先列出你能說清利潤來源的行業」;輸出前重讀一次,發現問句即改寫。五段要讀成一篇連貫的短文,而不是五張拆開的筆記:後一段承接前一段的意思,讓讀者看見推論如何推進,用「正因如此」「但」「所以」等自然連接並變換用法,句子要短但不可像電報,讀出來應像一個清晰的人在說話。只寫判斷,不寫描述,刪去後不影響用戶理解或決定的就不入選;假設讀者學得快,不解釋入門知識;專有名詞首次出現時附原文;不用頓號,改用逗號;不加前言,總結,客套或額外建議。例如輸入「安全邊際,我想用來揀股票」,五段(輸出時仍須分段)的內容依次是:安全邊際(Margin of Safety) 是指以明顯低於內在價值的價格買入,中間的差價就是為判斷錯誤預留的空間;它有效是因為估值必有誤差,誤差無法消除,但可以用折讓吸收,所以它防的不是市場,而是你自己;放在揀股上,它首先決定的是出手時機,好公司不等於好投資,價格不夠低就等,先定下要求的折讓再看股價,次序不可倒轉;但便宜也可以是陷阱,如果內在價值正在萎縮,折讓再大也會消失,買入前先確認這門生意的競爭力沒有轉弱;既然意圖是揀選股票,更值得探索的是能力圈(Circle of Competence),因為安全邊際建基於估值,而看不懂的生意,估值本身就不可信,所以先列出你能說清五年後利潤來源的行業,只在這份名單內揀股。";
+const KI_DEFAULT_MODEL="gemini-4-argon";
+const kiRuns=new Map();               // nodeId → {ctl, html, status}
+const kiModel=()=>aiCfg.kiModel||KI_DEFAULT_MODEL;
+function kiStrip(html){ const d=document.createElement("div"); d.innerHTML=html||""; d.querySelectorAll(".kidea").forEach(x=>x.remove()); return d.innerHTML; }
+function kiInput(n){
+  const path=(pathTo(n.id)||[]).slice(0,-1).map(x=>x.name).filter(Boolean).join(" › ");
+  const body=htmlToText(kiStrip(n.content)).trim().slice(0,2000);
+  return `${n.name.trim()}\n\n〔以下只是脈絡,用來推斷用戶的意圖,不是要拆解的概念〕\n卡片位置:${path||"(頂層)"}\n卡片現有內容節錄:${body||"(空白)"}`;
+}
+async function kiStream(input,model,onUpdate,signal){
+  let useTools=true, r;
+  for(;;){
+    const body={systemInstruction:{parts:[{text:KI_PROMPT}]},contents:[{role:"user",parts:[{text:input}]}]};
+    if(useTools) body.tools=[{google_search:{}}];
+    r=await gemFetch(GEM_BASE+encodeURIComponent(model)+":streamGenerateContent?alt=sse",{method:"POST",signal,headers:gemHeaders(),body:JSON.stringify(body)});
+    if(!r.ok){ const e=await gemError(r); if(useTools && r.status===400 && !/API key/i.test(e.raw)){ useTools=false; continue; } throw e; }
+    break;
+  }
+  let text="", finish=null, ver=model; const srcs=[], seen=new Set(), queries=[];
+  for await (const d of sse(r)){
+    let ev; try{ ev=JSON.parse(d); }catch{ continue; }
+    if(ev.error) throw new Error(ev.error.message||"Gemini 串流錯誤");
+    if(ev.modelVersion) ver=ev.modelVersion;
+    const c=ev.candidates&&ev.candidates[0];
+    if(c){
+      ((c.content&&c.content.parts)||[]).forEach(p=>{ if(p.text&&!p.thought) text+=p.text; });
+      const gm=c.groundingMetadata;
+      if(gm){ (gm.webSearchQueries||[]).forEach(q=>{ if(!queries.includes(q)) queries.push(q); });
+        (gm.groundingChunks||[]).forEach(ch=>{ const w=ch.web; if(w&&w.uri&&!seen.has(w.uri)){ seen.add(w.uri); srcs.push({url:w.uri,title:w.title||w.uri}); } }); }
+      if(c.finishReason) finish=c.finishReason;
+    }
+    onUpdate({text,queries});
+  }
+  if(!text.trim()) throw new Error("Gemini 沒有回應"+(finish?`(finishReason: ${finish})`:""));
+  return {text,srcs,queries,finish,model:ver};
+}
+/* several concepts come back separated by a rule line: keep it as <hr> */
+/* each paragraph (one point) becomes one bullet, matching the card's own <ul><li> layout */
+const kiInline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>")
+  .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,t,u)=>`<a href="${u}" target="_blank">${t}</a>`);
+const kiList=t=>{ const items=t.split(/\n\s*\n/).map(p=>p.split("\n").map(l=>l.replace(/^\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)/,"").trim()).filter(Boolean).reduce((a,l)=>a+(a&&!/[　-鿿＀-￯]$/.test(a)?" ":"")+l,"")).filter(Boolean);
+  return items.length?`<ul>${items.map(x=>`<li>${kiInline(x)}</li>`).join("")}</ul>`:""; };
+const kiBody=t=>t.trim().split(/\n\s*(?:-{3,}|\*{3,}|_{3,}|—{2,})\s*\n/).map(kiList).filter(Boolean).join("<hr>");
+function kiHtml(res){
+  /* one compact footnote line: 資料來源:link, link, yyyy-m-d (local date; model kept in the tooltip) */
+  const d=new Date(), at=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+  const links=res.queries.length ? res.srcs.slice(0,5).map(x=>`<a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a>`) : [];
+  return `<div class="kidea">${kiBody(res.text)}<p class="kmeta" title="由 ${esc(res.model)} 生成">${links.length?"資料來源：":""}${[...links,at].join(", ")}</p></div>`;
+}
+function kiPaint(id){
+  const run=kiRuns.get(id), nd=treeEl.querySelector(`.node[data-id="${CSS.escape(id)}"]>.card>.kidea.live`);
+  if(run&&nd) nd.innerHTML=`<div class="status"><span class="spin"></span>${esc(run.status)}</div>${run.html}`;
+}
+async function runKeyIdea(n){
+  if(kiRuns.has(n.id)){ kiRuns.get(n.id).ctl.abort(); return; }
+  if(!aiCfg.gemKey){ openSettings("「關鍵概念」由 Gemini 生成:請先填入 Gemini API key(只存於此瀏覽器)。主引擎設定維持不變。","gemini"); return; }
+  const name=(n.name||"").trim();
+  if(!name||name==="ARTICLE"){ toast("請先把卡片名稱改成要拆解的概念"); return; }
+  const id=n.id, ctl=new AbortController();
+  kiRuns.set(id,{ctl,html:"",status:"Gemini 思考中…"});
+  n.collapsed=false; renderTree();
+  const upd=v=>{ const run=kiRuns.get(id); if(!run) return;
+    run.status=v.text?"Gemini 撰寫中…":(v.queries.length?"搜尋中:"+v.queries[v.queries.length-1]:"Gemini 思考中…");
+    run.html=v.text?kiBody(v.text):""; kiPaint(id); };
+  try{
+    const input=kiInput(n);
+    let res;
+    try{ res=await kiStream(input,kiModel(),upd,ctl.signal); }
+    catch(e){
+      if(e.status===404 && aiCfg.gemModel && aiCfg.gemModel!==kiModel()){ toast(`找不到 ${kiModel()},改用 ${aiCfg.gemModel}`); res=await kiStream(input,aiCfg.gemModel,upd,ctl.signal); }
+      else throw e;
+    }
+    const t=findNode(id);
+    if(!t){ toast("卡片已被刪除,結果未儲存"); return; }
+    const had=/class="kidea"/.test(t.node.content||"");
+    checkpoint(`關鍵概念「${t.node.name}」`);
+    t.node.content=kiHtml(res)+kiStrip(t.node.content);
+    markDirty();
+    if(res.finish==="MAX_TOKENS") toast("回應因長度上限被截斷");
+    else toast(had?"已更新關鍵概念,可按 ↶ 復原":"已寫入卡片頂部,可按 ↶ 復原");
+  }catch(e){
+    if(e.name==="AbortError") toast("已停止,卡片未改動");
+    else alert("關鍵概念生成失敗\n\n"+e.message);
+  }finally{
+    kiRuns.delete(id); renderTree();
+  }
+}
+
 /* ---------- review queue ---------- */
 const rvList=document.getElementById("rvList"), rvEmpty=document.getElementById("rvEmpty"), rvCnt=document.getElementById("rvCnt");
 let reviews=[];
@@ -1207,7 +1413,7 @@ async function runAction(key, nodeId){
   const n=h.node, ctl=new AbortController();
   const item={key,nodeId,ctl,el:document.createElement("div")};
   item.el.className="rv";
-  item.el.innerHTML=`<h4>${a.name}</h4><div class="tgt">${esc(pathLabel(nodeId))}</div><div class="body"><span class="spin"></span><span class="status">${aiCfg.provider==="local"?"本地模型處理中…":"Claude 思考中…"}</span></div><div class="btns"><button class="pbtn">停止</button></div>`;
+  item.el.innerHTML=`<h4>${a.name}</h4><div class="tgt">${esc(pathLabel(nodeId))}</div><div class="body"><span class="spin"></span><span class="status">${aiCfg.provider==="local"?"本地模型處理中…":aiName()+" 思考中…"}</span></div><div class="btns"><button class="pbtn">停止</button></div>`;
   item.el.querySelector(".btns .pbtn").onclick=()=>ctl.abort();
   reviews.unshift(item); rvList.prepend(item.el); updRvCnt(); openDrawer("reviewView");
   try{
@@ -1373,7 +1579,7 @@ async function sendChat(preset){
   const fh=focusId&&findNode(focusId);
   const content = fh ? `【目前焦點】[${focusId}] ${pathLabel(focusId)}\n\n${q}` : q;
   const u=document.createElement("div"); u.className="msg u"; u.textContent=q; chatLog.appendChild(u);
-  const a=document.createElement("div"); a.className="msg a"; a.innerHTML=`<span class="spin"></span><span class="status">${aiCfg.provider==="local"?"本地模型生成中…":"Claude 思考中…"}</span>`; chatLog.appendChild(a);
+  const a=document.createElement("div"); a.className="msg a"; a.innerHTML=`<span class="spin"></span><span class="status">${aiCfg.provider==="local"?"本地模型生成中…":aiName()+" 思考中…"}</span>`; chatLog.appendChild(a);
   chatLog.scrollTop=chatLog.scrollHeight;
   const ctl=new AbortController(); chatBusy=ctl;
   const stopBtn=document.createElement("button"); stopBtn.className="pbtn"; stopBtn.textContent="停止"; stopBtn.onclick=()=>ctl.abort();
@@ -1382,7 +1588,16 @@ async function sendChat(preset){
   const userMsg={role:"user",content};
   try{
     let finalText="", srcs=[], meta="";
-    if(aiCfg.provider==="local"){
+    if(aiCfg.provider==="gemini"){
+      const res=await gemStream([...chatHist,userMsg],(v)=>{
+        const st = v.text ? "" : (v.queries.length ? "搜尋中:"+v.queries[v.queries.length-1] : "Gemini 思考中…");
+        paint((v.text?md(v.text):"")+(st?`<div class="status"><span class="spin"></span>${esc(st)}</div>`:"")+srcHtml(v.srcs));
+      }, ctl.signal);
+      if(res.finish==="MAX_TOKENS") toast("回答因長度上限被截斷");
+      finalText=res.text; srcs=res.srcs;
+      meta=costLine(res.usage, aiCfg.gemModel, 0)+(res.queries.length?` · Google 搜尋 ${res.queries.length} 次`:"");
+      chatHist.push(userMsg,{role:"assistant",content:finalText});
+    }else if(aiCfg.provider==="local"){
       const res=await localStream([...chatHist,userMsg],(t,thinking)=>{ const vis=stripThink(t); paint(vis?md(vis):`<span class="spin"></span><span class="status">${thinking||/<think>/.test(t)?"思考中…":"生成中…"}</span>`); }, ctl.signal);
       finalText=res.text; meta=`本地 · ${aiCfg.lmModel||"LM Studio"}${res.usage.output_tokens?` · 輸出 ${res.usage.output_tokens} tokens`:""}`;
       chatHist.push(userMsg,{role:"assistant",content:finalText});
@@ -1413,7 +1628,7 @@ async function sendChat(preset){
     sb.onclick=()=>{
       const cardHtml=md(finalText).replace(/<sup class="cite">\[(\d+)\]<\/sup>/g,"[$1]")+(srcs.length?`<p><b>來源</b></p><ol>${srcs.map(s=>`<li><a href="${esc(s.url)}">${esc(s.title)}</a></li>`).join("")}</ol>`:"");
       const name="✦ "+(q.length>24?q.slice(0,24)+"…":q);
-      insertAiCard(focusId&&findNode(focusId)?focusId:doc.root.id, name, cardHtml, "chat", aiCfg.provider==="local"?(aiCfg.lmModel||"local"):aiCfg.model);
+      insertAiCard(focusId&&findNode(focusId)?focusId:doc.root.id, name, cardHtml, "chat", curModel());
     };
     const cb=document.createElement("button"); cb.className="pbtn"; cb.textContent="複製";
     cb.onclick=()=>{ navigator.clipboard?.writeText(finalText.replace(/\u0001(\d+)\u0001/g,"[$1]")+(srcs.length?"\n\n來源\n"+srcs.map((s,i)=>`${i+1}. ${s.title} ${s.url}`).join("\n"):"")).then(()=>toast("已複製")); };
@@ -1427,11 +1642,17 @@ async function sendChat(preset){
 
 /* ---------- settings dialog ---------- */
 const setOverlay=document.getElementById("setOverlay"), setBox=document.getElementById("setBox");
-function openSettings(msg){
-  const local=aiCfg.provider==="local";
+function openSettings(msg,showProv){
+  const P=showProv||aiCfg.provider, local=P==="local", gem=P==="gemini", cl=!local&&!gem;
   setBox.innerHTML=`<h3>✦ AI 設定</h3>${msg?`<div class="hint" style="color:var(--ai)">${esc(msg)}</div>`:""}
-  <div class="frow"><label>引擎</label><div class="seg"><button class="pbtn ${!local?"on":""}" data-p="claude">Claude API</button><button class="pbtn ${local?"on":""}" data-p="local">本地 LM Studio</button></div></div>
-  <div id="cfgClaude" style="display:${local?"none":"block"}">
+  <div class="frow"><label>引擎</label><div class="seg"><button class="pbtn ${gem?"on":""}" data-p="gemini">Gemini API</button><button class="pbtn ${cl?"on":""}" data-p="claude">Claude API</button><button class="pbtn ${local?"on":""}" data-p="local">本地 LM Studio</button></div></div>
+  <div id="cfgGemini" style="display:${gem?"block":"none"}">
+    <div class="frow"><label>Gemini API key(只存於此瀏覽器 localStorage,不會寫入 Supabase 或匯出檔)</label><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(aiCfg.gemKey)}"></div>
+    <div class="frow"><label>模型</label><input class="inp" id="gModel" list="gemModelList" value="${esc(aiCfg.gemModel)}"><datalist id="gemModelList">${GEM_MODELS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join("")}</datalist></div>
+    <div class="frow"><label>「關鍵概念」按鈕所用模型(不論主引擎是哪個,這個按鈕都用 Gemini)</label><input class="inp" id="gKiModel" list="gemModelList" value="${esc(kiModel())}"></div>
+    <div class="hint">在 Google AI Studio(aistudio.google.com)的「Get API key」建立。注意:Google AI Pro 訂閱不包含 API 用量,API 另外按用量計費(有低額度免費層)。聯網搜尋改用 Google 搜尋接地;Claude 設定中的「白名單」只適用於 Claude。</div>
+  </div>
+  <div id="cfgClaude" style="display:${cl?"block":"none"}">
     <div class="frow"><label>API key(只存於此瀏覽器 localStorage,不會寫入 Supabase 或匯出檔)</label><input class="inp" id="cKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${esc(aiCfg.apiKey)}"></div>
     <div class="frow"><label>模型</label><input class="inp" id="cModel" list="modelList" value="${esc(aiCfg.model)}"><datalist id="modelList">${MODELS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join("")}</datalist></div>
     <div class="frow"><label>Effort(思考深度;越高越慢越貴)</label><select class="inp" id="cEffort">${["low","medium","high","xhigh"].map(x=>`<option ${x===aiCfg.effort?"selected":""}>${x}</option>`).join("")}</select></div>
@@ -1445,12 +1666,14 @@ function openSettings(msg){
   <div class="hint" id="tstOut" style="margin-top:6px"></div>
   <div class="btns"><button class="pbtn" id="sTest">測試連線</button><button class="pbtn" id="sCancel">取消</button><button class="pbtn ai" id="sSave">儲存</button></div>`;
   setOverlay.classList.add("show");
-  let prov=aiCfg.provider;
-  setBox.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ prov=b.dataset.p; setBox.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("on",x===b)); document.getElementById("cfgClaude").style.display=prov==="claude"?"block":"none"; document.getElementById("cfgLocal").style.display=prov==="local"?"block":"none"; });
+  let prov=P, touched=!showProv;
+  setBox.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ prov=b.dataset.p; touched=true; setBox.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("on",x===b)); document.getElementById("cfgClaude").style.display=prov==="claude"?"block":"none"; document.getElementById("cfgLocal").style.display=prov==="local"?"block":"none"; document.getElementById("cfgGemini").style.display=prov==="gemini"?"block":"none"; });
   const collect=()=>({provider:prov,apiKey:document.getElementById("cKey").value.trim(),model:document.getElementById("cModel").value.trim()||"claude-opus-5-5",
-    effort:document.getElementById("cEffort").value,domains:document.getElementById("cDomains").value,lmUrl:document.getElementById("lUrl").value.trim()||"http://localhost:1234/v1",lmModel:document.getElementById("lModel").value.trim()});
+    effort:document.getElementById("cEffort").value,domains:document.getElementById("cDomains").value,lmUrl:document.getElementById("lUrl").value.trim()||"http://localhost:1234/v1",lmModel:document.getElementById("lModel").value.trim(),
+    gemKey:document.getElementById("gKey").value.trim(),gemModel:document.getElementById("gModel").value.trim()||"gemini-3.1-pro-preview",
+    kiModel:document.getElementById("gKiModel").value.trim()||KI_DEFAULT_MODEL});
   document.getElementById("sCancel").onclick=()=>setOverlay.classList.remove("show");
-  document.getElementById("sSave").onclick=()=>{ Object.assign(aiCfg,collect()); saveAiCfg(); setOverlay.classList.remove("show"); toast("AI 設定已儲存"); };
+  document.getElementById("sSave").onclick=()=>{ const v=collect(); if(!touched) v.provider=aiCfg.provider; Object.assign(aiCfg,v); saveAiCfg(); setOverlay.classList.remove("show"); toast("AI 設定已儲存"); };
   document.getElementById("sTest").onclick=async()=>{
     const out=document.getElementById("tstOut"); const old=Object.assign({},aiCfg);
     Object.assign(aiCfg,collect(),{effort:"low"}); out.innerHTML='<span class="spin"></span>測試中…';
