@@ -81,12 +81,6 @@ header{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--gol
 .rte a,.rv a,.msg a{color:#5bc8f5;text-decoration:underline;text-underline-offset:2px}
 .toolbar{position:absolute;top:-11px;right:6px;display:flex;gap:1px;background:var(--bg);border:1px solid var(--gold-dim);border-radius:5px;padding:1px 2px;opacity:0;transition:opacity .12s}
 .card:hover .toolbar,.card:focus-within .toolbar{opacity:1}
-/* toolbar sits on the card-name row, right-aligned to the card's right edge */
-.node[data-type="article"]:has(>.card)>.row{max-width:calc(var(--cardw) + 23px)}
-.toolbar.rowtb{position:static;flex:none;margin-left:auto;align-self:center;padding:0 2px}
-.toolbar.rowtb .tbtn{padding-top:1px;padding-bottom:1px}
-.node:is(:has(>.row:hover),:has(>.card:hover),:has(>.card:focus-within))>.row>.toolbar.rowtb{opacity:1}
-.row .name{min-width:0}
 .tbtn{border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:11px;padding:2px 4px;border-radius:3px;font-family:inherit}
 .tbtn:hover{color:var(--gold);background:rgba(212,175,55,.12)}
 .tbtn.ai{color:var(--ai)}
@@ -230,6 +224,42 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
 .kidea .srcs{border-top-color:rgba(138,180,248,.25);margin-bottom:4px}
 .kidea.live{border-left-style:dashed}
 .kidea.live .status{color:#8ab4f8;font-size:11px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+/* ---------- storage mode ---------- */
+#dot.local{background:transparent;border:1.5px solid #8ab4f8;box-shadow:none;box-sizing:border-box}
+#storeSeg{display:inline-flex}
+#storeSeg .pbtn{border-radius:0}
+#storeSeg .pbtn:first-child{border-radius:4px 0 0 4px}
+#storeSeg .pbtn:last-child{border-radius:0 4px 4px 0;margin-left:-1px}
+#storeSeg .pbtn.on{border-color:var(--gold);color:var(--gold);background:rgba(212,175,55,.1);position:relative}
+#storeSeg .pbtn[data-store="local"].on{border-color:#8ab4f8;color:#8ab4f8;background:rgba(138,180,248,.12)}
+/* ---------- docked formatting toolbar (bottom panel) ---------- */
+#fmtDock{display:flex;align-items:center;gap:6px;margin-left:14px;padding-left:12px;border-left:1px solid var(--gold-dim);min-width:0}
+#fmtDock .toolbar{position:static;opacity:1;transition:none;background:transparent;border:1px solid var(--gold-dim);padding:1px 2px}
+#fmtDock:not(.on) #fmtSlot{display:none}
+#fmtLbl{font-size:10px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fmtDock.on #fmtLbl::before{content:"→ "}
+/* ---------- local file list ---------- */
+.fitem .fdel{border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:11px;padding:0 4px;border-radius:3px;align-self:center}
+.fitem .fdel:hover{color:#e05252;background:rgba(224,82,82,.12)}
+.fitem .lbadge{color:#8ab4f8}
+.fitem.fmore{margin-top:6px;border-top:1px solid var(--line);border-radius:0;padding-top:6px}
+.fitem.fmore .ft{color:var(--muted)}
+/* ---------- sortable file list header ---------- */
+.fhead{display:flex;justify-content:space-between;align-items:center;padding:0 4px 4px;margin-bottom:3px;border-bottom:1px solid var(--gold-dim)}
+.fhead.withdel{padding-right:32px}
+.fsort{border:none;background:transparent;color:var(--muted);font:inherit;font-size:10px;cursor:pointer;padding:2px 4px;margin:0 -4px;border-radius:3px}
+.fsort:hover{color:var(--text);background:rgba(212,175,55,.08)}
+.fsort.on{color:var(--gold)}
+.fsort[data-arrow]:not([data-arrow=""])::after{content:" " attr(data-arrow);font-size:8px}
+.fsort:focus-visible{outline:1px solid var(--gold);outline-offset:1px}
+.fitem .fdel{width:20px;padding:0;text-align:center;flex:none}
+.fitem .fdel.ph{visibility:hidden;display:inline-block}
+#tstOut,.msg.a .status{white-space:pre-line}
+/* ---------- content always clears the bottom panel ---------- */
+html{scroll-padding:12px 0 calc(var(--panelh,110px) + 12px)}
+body{padding-bottom:calc(var(--panelh,110px) + max(64px,24vh))}
+#panel.compact .prow:not(#rowExpand){display:none}
+#btnCompact{margin-left:auto;padding-top:0;padding-bottom:0;line-height:1.35}
 </style>
 </head>
 <body>
@@ -251,6 +281,9 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
 <footer id="panel">
   <div class="prow">
     <span class="plabel">檔案</span>
+    <span id="storeSeg" title="變更儲存在哪裏">
+      <button class="pbtn" data-store="cloud" title="存於此瀏覽器並同步到 Supabase(預設)">☁ Supabase</button><button class="pbtn" data-store="local" title="只存於此瀏覽器,不連線 Supabase;切回 Supabase 時會上傳期間的變更">▣ 本機</button>
+    </span>
     <button class="pbtn" id="btnExportJson">匯出 JSON</button>
     <button class="pbtn" id="btnImportJson">匯入 JSON</button>
     <input type="file" id="fileInput" accept=".json,application/json">
@@ -291,6 +324,8 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
     <button class="pbtn" data-lvl="3" title="展開 3 層"><svg viewBox="0 0 16 16"><path d="M3 4h10M5 8h8M7 12h6"/><text x="11.5" y="15.5" font-size="7" stroke-width=".6">3</text></svg></button>
     <button class="pbtn" data-lvl="all" title="展開全部"><svg viewBox="0 0 16 16"><path d="M8 2v12M4 6l4-4 4 4M4 10l4 4 4-4"/></svg></button>
     <button class="pbtn" data-lvl="0" title="全部摺疊"><svg viewBox="0 0 16 16"><path d="M4 3l4 4 4-4M4 13l4-4 4 4"/></svg></button>
+    <div id="fmtDock"><span class="plabel">格式</span><div id="fmtSlot"></div><span id="fmtLbl">點進任何文章卡即可使用</span></div>
+    <button class="pbtn" id="btnCompact">▾ 精簡</button>
   </div>
 </footer>
 
@@ -307,7 +342,7 @@ body.bold-titles .rte li:has(> ul, > ol) > :is(ul,ol){font-weight:400}
     <div id="chatLog"><div class="empty" id="chatEmpty">整份筆記已作為背景提供給模型。可直接問:「這份筆記最弱的論點是什麼?」,「把 A 與 B 的底層邏輯對齊」。<br>開啟「聯網」後,Claude 會按白名單搜尋並附上來源。<br>回答可一鍵存為卡片,放在目前焦點節點之下。</div></div>
     <div class="chatin">
       <div class="chatopts">
-        <label title="Claude 或 Gemini 可用;本地模式不支援"><input type="checkbox" id="optWeb"> 聯網搜尋</label>
+        <label title="Gemini,Qwen 或 Claude 可用;本地模式不支援"><input type="checkbox" id="optWeb"> 聯網搜尋</label>
         <span class="sp"></span>
         <span id="focusLbl"></span>
         <button class="abtn" id="btnChatClear" title="清除對話">清除</button>
@@ -340,6 +375,9 @@ let doc = null;
 let syncTimer = null, retryTimer = null;
 let dirty = false, editVer = 0, pushing = false, lastCloudTs = null, conflictOpen = false;
 let focusId = null;
+/* storage mode — "cloud": IndexedDB + Supabase (as before); "local": IndexedDB only, nothing is sent to Supabase */
+let storeMode = localStorage.getItem("sn_store")==="local" ? "local" : "cloud";
+const isLocal = () => storeMode==="local";
 const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 const clone = o => JSON.parse(JSON.stringify(o));
 const parseTs = v => { if(!v) return null; let t=Date.parse(v); if(isNaN(t)) t=Date.parse(String(v).replace(" ","T").replace(/([+-]\d\d)$/,"$1:00")); return isNaN(t)?null:t; };
@@ -367,21 +405,44 @@ function idb(){
 }
 async function idbSet(k,v){ const d=await idb(); return new Promise((res,rej)=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=rej;}); }
 async function idbGet(k){ const d=await idb(); return new Promise((res,rej)=>{const t=d.transaction("kv","readonly");const q=t.objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=rej;}); }
-function saveLocal(){
+function saveLocal(touch){
   if(!doc) return;
-  idbSet("doc", clone(doc)).catch(()=>{});
+  const d=clone(doc);
+  idbSet("doc", d).catch(()=>{});
   idbSet("meta", {id:doc.id, dirty, lastCloudTs}).catch(()=>{});
+  libPut(d, {dirty, lastCloudTs}, touch);
+}
+/* local file library: every file you work on is kept here, so local mode can switch files and reset without losing anything */
+let libQ=Promise.resolve();
+const libRun=fn=>(libQ=libQ.then(fn).catch(()=>{}));
+async function libList(){ try{ const L=await idbGet("ldocs"); return Array.isArray(L)?L:[]; }catch{ return []; } }
+function libPut(d,m,touch){
+  return libRun(async()=>{
+    await idbSet("ldoc:"+d.id, d);
+    const L=await libList(); let e=L.find(x=>x.id===d.id);
+    if(!e){ e={id:d.id, updated:Date.now()}; L.push(e); }
+    e.title=d.title; e.dirty=!!m.dirty; e.lastCloudTs=m.lastCloudTs??null; if(touch) e.updated=Date.now();
+    await idbSet("ldocs", L);
+  });
+}
+function libDel(id){
+  return libRun(async()=>{
+    const db=await idb(); await new Promise((res,rej)=>{ const t=db.transaction("kv","readwrite"); t.objectStore("kv").delete("ldoc:"+id); t.oncomplete=res; t.onerror=rej; });
+    await idbSet("ldocs", (await libList()).filter(x=>x.id!==id));
+  });
 }
 
 /* ================= sync ================= */
 const dot = document.getElementById("dot");
 function setDot(c,t){ dot.className=c; dot.title=t; }
+const setLocalDot = () => setDot("local", dirty ? "本機模式:已存於此瀏覽器(尚有變更未上傳 Supabase)" : "本機模式:已存於此瀏覽器");
 
 function markDirty(){
   dirty = true; editVer++;
-  saveLocal();
-  setDot("gold","syncing…");
+  saveLocal(true);
   clearTimeout(syncTimer); clearTimeout(retryTimer);
+  if(isLocal()){ setLocalDot(); return; }      // kept in this browser; "dirty" = not yet in Supabase
+  setDot("gold","syncing…");
   syncTimer = setTimeout(pushCloud, 1500);
 }
 function rowPayload(){ return [{id:doc.id, title:doc.title, tree:doc, updated_at:new Date().toISOString()}]; }
@@ -393,7 +454,7 @@ async function cloudStamp(id){
   return rows.length ? parseTs(rows[0].updated_at) : null;
 }
 async function pushCloud(force){
-  if(conflictOpen) return;
+  if(conflictOpen || isLocal()) return;
   if(pushing){ clearTimeout(syncTimer); syncTimer=setTimeout(pushCloud,800); return; }
   pushing = true; setDot("gold","syncing…");
   const ver = editVer;
@@ -437,7 +498,37 @@ function loadDoc(tree, ts){
   doc = tree; if(!doc.settings) doc.settings=freshDoc().settings;
   lastCloudTs = ts ?? null; dirty=false; undoStack.length=0; updUndo();
   localStorage.setItem("sn_docid",doc.id);
-  applySettings(); renderTree(); saveLocal(); setDot("green","synced");
+  applySettings(); renderTree(); saveLocal(); isLocal() ? setLocalDot() : setDot("green","synced");
+}
+
+async function openLocalDoc(id){
+  await libQ;
+  const d=await idbGet("ldoc:"+id); if(!d||!d.root) throw new Error("missing");
+  const e=(await libList()).find(x=>x.id===id)||{};
+  clearTimeout(syncTimer); clearTimeout(retryTimer);
+  doc=d; if(!doc.settings) doc.settings=freshDoc().settings;
+  lastCloudTs=e.lastCloudTs??null; dirty=!!e.dirty; undoStack.length=0; updUndo();
+  localStorage.setItem("sn_docid",doc.id);
+  applySettings(); renderTree(); saveLocal(); setLocalDot();
+}
+/* back in Supabase mode: upload other local files edited in local mode (the open one goes through pushCloud) */
+async function uploadOtherLocal(){
+  await libQ;
+  const others=(await libList()).filter(e=>e.dirty && doc && e.id!==doc.id);
+  if(!others.length) return;
+  let up=0; const kept=[];
+  for(const e of others){
+    try{
+      const ts=await cloudStamp(e.id);
+      if(ts!=null && (e.lastCloudTs==null || ts > e.lastCloudTs+1)){ kept.push(e.title); continue; }   // cloud changed elsewhere: never overwrite silently
+      const d=await idbGet("ldoc:"+e.id); if(!d) continue;
+      const payload=[{id:d.id, title:d.title, tree:d, updated_at:new Date().toISOString()}];
+      const r=await fetch(`${SB_URL}/rest/v1/${TABLE}?on_conflict=id`,{method:"POST",headers:{...SB_HEADERS, Prefer:"resolution=merge-duplicates"},body:JSON.stringify(payload)});
+      if(!r.ok) throw new Error(r.status);
+      await libPut(d,{dirty:false,lastCloudTs:Date.parse(payload[0].updated_at)},false); up++;
+    }catch{ kept.push(e.title); }
+  }
+  toast(kept.length ? `已上傳 ${up} 個本機檔案;${kept.length} 個未上傳(雲端有較新版本或無法連線,仍保留在本機):${kept.join(",")}` : `已上傳 ${up} 個在本機模式修改過的檔案`);
 }
 
 /* conflict dialog */
@@ -461,7 +552,7 @@ function showConflict(ts){
 
 /* pull other devices' changes when returning to this tab; flush when leaving */
 document.addEventListener("visibilitychange", async()=>{
-  if(!doc) return;
+  if(!doc || isLocal()) return;
   if(document.visibilityState==="hidden"){
     if(dirty && !conflictOpen){
       try{
@@ -483,7 +574,35 @@ document.addEventListener("visibilitychange", async()=>{
     }
   }catch{}
 });
-addEventListener("online", ()=>{ if(dirty) pushCloud(); });
+addEventListener("online", ()=>{ if(dirty && !isLocal()) pushCloud(); });
+
+/* switching modes: local edits are never lost — going back to Supabase uploads them with the usual conflict check */
+async function setStoreMode(m){
+  if(m===storeMode || !doc) return;
+  storeMode=m; localStorage.setItem("sn_store",m); updStoreUi();
+  clearTimeout(syncTimer); clearTimeout(retryTimer);
+  if(m==="local"){
+    saveLocal(); setLocalDot();
+    try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch{}
+    toast("本機模式:之後的變更只存於此瀏覽器,不會上傳 Supabase");
+    return;
+  }
+  uploadOtherLocal();
+  if(dirty){ toast("Supabase 模式:正在上傳本機模式期間的變更…"); pushCloud(); return; }
+  setDot("gold","syncing…");
+  try{
+    const ts = lastCloudTs!=null ? await cloudStamp(doc.id) : null;
+    if(ts!=null && ts > lastCloudTs + 1){ const row=await fetchCloudDoc(doc.id); if(row){ loadDoc(row.tree,row.ts); toast("Supabase 模式:已載入其他裝置的更新"); return; } }
+    setDot("green","synced"); toast("Supabase 模式:已與雲端同步");
+  }catch{ setDot("red","無法連線 Supabase"); toast("Supabase 模式:暫時無法連線,下次修改時會再嘗試"); }
+}
+function updStoreUi(){
+  document.querySelectorAll("#storeSeg [data-store]").forEach(b=>b.classList.toggle("on", b.dataset.store===storeMode));
+  const sw=document.getElementById("btnSwitch");
+  if(sw){ sw.textContent = isLocal() ? "切換本機檔案" : "切換雲端檔案"; sw.title = isLocal() ? "開啟此瀏覽器內的其他檔案" : "開啟 Supabase 上的其他檔案"; }
+  const rs=document.getElementById("btnReset");
+  if(rs) rs.title = isLocal() ? "建立新的空白檔案;目前的檔案保留在本機檔案清單" : "建立新的空白檔案;雲端的舊檔案會保留";
+}
 
 /* ================= tree helpers ================= */
 function walk(node, fn, depth=0, parent=null){
@@ -546,6 +665,7 @@ function renderTree(){
   document.getElementById("docTitle").textContent = doc.title;
   if(focusId){ const r=rowEl(focusId); if(r) r.classList.add("focus"); else focusId=null; }
   updFocusLbl();
+  redock();
 }
 function rowEl(id){ return treeEl.querySelector(`.node[data-id="${CSS.escape(id)}"]>.row`); }
 function renderNode(n){
@@ -575,8 +695,8 @@ function renderNode(n){
   acts.className="actions";
   const mk = (html,title,fn,cls)=>{ const x=document.createElement("button"); x.className="abtn"+(cls?" "+cls:""); x.innerHTML=html; x.title=title; x.onclick=fn; acts.appendChild(x); };
   if(n.type==="folder"){
-    mk(icons.folder,"新增子資料夾",()=>{ checkpoint("新增資料夾"); n.children.push({id:uid(),type:"folder",name:"FOLDER",collapsed:false,color:null,children:[]}); n.collapsed=false; markDirty(); renderTree(); });
-    mk(icons.article,"新增文章卡",()=>{ checkpoint("新增文章卡"); n.children.push({id:uid(),type:"article",name:"ARTICLE",collapsed:false,color:null,content:"",children:[]}); n.collapsed=false; markDirty(); renderTree(); });
+    mk(icons.folder,"新增子資料夾",()=>{ checkpoint("新增資料夾"); const nid=uid(); n.children.push({id:nid,type:"folder",name:"FOLDER",collapsed:false,color:null,children:[]}); n.collapsed=false; markDirty(); renderTree(); clearOfPanel(nid); });
+    mk(icons.article,"新增文章卡",()=>{ checkpoint("新增文章卡"); const nid=uid(); n.children.push({id:nid,type:"article",name:"ARTICLE",collapsed:false,color:null,content:"",children:[]}); n.collapsed=false; markDirty(); renderTree(); clearOfPanel(nid); });
   }
   mk(icons.color,"標題顏色",e=>{ openPalette(e.target.closest(".abtn"), c=>{ n.color=c; markDirty(); renderTree(); }, true); });
   mk(icons.spark,"✦ Claude:拆解,連結,質疑…",e=>openAiMenu(e.target.closest(".abtn"), n),"ai");
@@ -617,9 +737,7 @@ function renderNode(n){
   /* body */
   if(!n.collapsed){
     if(n.type==="article"){
-      const card=renderCard(n), tb=card.querySelector(":scope>.toolbar");
-      if(tb){ tb.classList.add("rowtb"); row.appendChild(tb); }   // same line as the card name: never covers the text
-      wrap.appendChild(card);
+      wrap.appendChild(renderCard(n));
     }
     if(n.children && n.children.length){
       const ch=document.createElement("div"); ch.className="children";
@@ -735,7 +853,9 @@ function renderCard(n){
   rte.addEventListener("mousemove",e=>{ if(tip.style.display==="block"){ tip.style.left=(e.clientX+10)+"px"; tip.style.top=(e.clientY+14)+"px"; } });
   rte.addEventListener("mouseout",e=>{ if(e.target.closest("a")) tip.style.display="none"; });
 
-  card.appendChild(tb);
+  /* the toolbar lives in the bottom panel (never on or inside the card) and acts on the card being edited */
+  card._tb=tb; tb.dataset.for=n.id;
+  rte.addEventListener("focus",()=>dockToolbar(n.id,tb));
   if(kiRuns.has(n.id)){ const lv=document.createElement("div"); lv.className="kidea live"; card.appendChild(lv); queueMicrotask(()=>kiPaint(n.id)); }
   card.appendChild(rte);
   return card;
@@ -843,11 +963,12 @@ const hlpal=document.getElementById("hlpal"); let hlCb=null;
   hlpal.addEventListener("mousedown",e=>e.preventDefault());       // keep the text selection
   hlpal.addEventListener("click",e=>{ const t=e.target.closest("[data-c]"); if(t && hlCb) hlCb(t.dataset.c||null); hlpal.style.display="none"; hlCb=null; });
 })();
+function popTop(r,h){ return r.bottom+4+h <= innerHeight-8 ? r.bottom+4 : Math.max(8, r.top-4-h); }
 function openHighlight(anchor,cb){
   hlCb=cb; hlpal.style.display="block";
   const r=anchor.getBoundingClientRect();
   hlpal.style.left=Math.min(r.left, innerWidth-hlpal.offsetWidth-8)+"px";
-  hlpal.style.top=Math.min(r.bottom+4, innerHeight-hlpal.offsetHeight-8)+"px";
+  hlpal.style.top=popTop(r, hlpal.offsetHeight)+"px";
 }
 function applyHighlight(rte,color){
   rte.focus();
@@ -902,7 +1023,7 @@ function openPalette(anchor, cb, withDefault){
   pal.style.display="grid";
   const w=12*19+10;
   pal.style.left=Math.min(r.left, innerWidth-w-8)+"px";
-  pal.style.top=Math.min(r.bottom+4, innerHeight-110)+"px";
+  pal.style.top=popTop(r, pal.offsetHeight||110)+"px";
 }
 document.addEventListener("mousedown",e=>{
   if(!pal.contains(e.target)) { pal.style.display="none"; palCb=null; }
@@ -1033,37 +1154,164 @@ document.getElementById("btnExportHtml").onclick=()=>{
 };
 
 document.getElementById("btnReset").onclick=()=>{
-  if(!confirm("清除全部內容並重新開始？（雲端會另存為一份新檔案）")) return;
+  if(!confirm(isLocal() ? "建立一個新的空白檔案？\n目前的檔案會保留在「切換本機檔案」清單中,不會刪除。" : "清除全部內容並重新開始？（雲端會另存為一份新檔案）")) return;
   doc=freshDoc(); lastCloudTs=null; undoStack.length=0; updUndo(); localStorage.setItem("sn_docid",doc.id);
   applySettings(); renderTree(); markDirty();
 };
 
 /* ================= cloud file switcher ================= */
 const overlay=document.getElementById("overlay"), filelist=document.getElementById("filelist");
-document.getElementById("btnSwitch").onclick=async()=>{
+const ovTitle=document.querySelector("#overlay h3");
+const fdate=t=>{ const d=new Date(t); return isNaN(d)?"":d.toLocaleString(); };
+/* sortable file list: opens A→Z by name; header buttons sort by name or by modified time (click again to reverse) */
+const fcollZh=new Intl.Collator("zh-Hant-HK",{numeric:true,sensitivity:"base"}), fcollEn=new Intl.Collator("en",{numeric:true,sensitivity:"base"});
+const isHan=t=>/^\p{Script=Han}/u.test(t.trim());
+const fcoll={compare:(a,b)=>{ const ha=isHan(a), hb=isHan(b);      // English/numbers A→Z first, then Chinese by stroke order
+  return ha!==hb ? (ha?1:-1) : (ha?fcollZh:fcollEn).compare(a,b); }};
+let fileSort={key:"name",dir:1};
+function fileListView(entries, footer, opts={}){
+  if(opts.fresh) fileSort={key:"name",dir:1};
+  if(!entries.length){ filelist.replaceChildren(...[opts.empty,footer].filter(Boolean)); return; }
+  const head=document.createElement("div"); head.className="fhead"+(opts.withDel?" withdel":"");
+  head.innerHTML=`<button class="fsort" data-k="name" title="按名稱排序(再按一次反向)">名稱</button><button class="fsort" data-k="time" title="按修改時間排序(再按一次反向)">修改時間</button>`;
+  const body=document.createElement("div");
+  const draw=()=>{
+    const {key,dir}=fileSort;
+    const arr=[...entries].sort((a,b)=> key==="name"
+      ? dir*fcoll.compare(a.name,b.name) || (b.time-a.time)
+      : dir*((a.time||0)-(b.time||0)) || fcoll.compare(a.name,b.name));
+    body.replaceChildren(...arr.map(e=>e.el));
+    head.querySelectorAll(".fsort").forEach(b=>{ const on=b.dataset.k===key;
+      b.classList.toggle("on",on); b.dataset.arrow=on?(dir>0?"▲":"▼"):""; b.setAttribute("aria-sort",on?(dir>0?"ascending":"descending"):"none"); });
+  };
+  head.onclick=e=>{ const b=e.target.closest(".fsort"); if(!b) return; const k=b.dataset.k;
+    fileSort = fileSort.key===k ? {key:k,dir:-fileSort.dir} : {key:k,dir:k==="name"?1:-1}; draw(); };
+  filelist.replaceChildren(head, body, ...(footer?[footer]:[]));
+  draw();
+}
+const fEmpty=t=>{ const d=document.createElement("div"); d.className="fd"; d.textContent=t; return d; };
+async function showLocalFiles(){
+  ovTitle.textContent="本機檔案(此瀏覽器)";
+  const fresh=!overlay.classList.contains("show");
+  filelist.innerHTML='<div class="fd">載入中…</div>'; overlay.classList.add("show");
+  await libQ;
+  const L=await libList(), items=[];
+  L.forEach(e=>{
+    const cur=doc&&e.id===doc.id;
+    const d=document.createElement("div"); d.className="fitem";
+    d.innerHTML=`<span class="ft">${esc(e.title||"(未命名)")}${cur?' <span class="fd">· 目前</span>':""}${e.dirty?' <span class="fd lbadge" title="有變更尚未上傳 Supabase">· 未上傳</span>':""}</span><span class="fd">${esc(fdate(e.updated))}</span>${cur?'<span class="fdel ph"></span>':'<button class="fdel" title="從此瀏覽器永久刪除這個檔案">✕</button>'}`;
+    d.onclick=async ev=>{
+      if(ev.target.closest(".fdel")){
+        ev.stopPropagation();
+        if(!confirm(`從此瀏覽器永久刪除「${e.title||"(未命名)"}」？${e.dirty?"\n這個檔案有變更尚未上傳 Supabase,刪除後無法找回。":"\nSupabase 上的副本(如有)不受影響。"}\n此操作無法復原。`)) return;
+        await libDel(e.id); showLocalFiles(); return;
+      }
+      if(cur){ overlay.classList.remove("show"); return; }
+      try{ await openLocalDoc(e.id); chatReset(); overlay.classList.remove("show"); toast("已開啟本機檔案「"+(e.title||"")+"」"); }
+      catch{ alert("開啟失敗:找不到這個本機檔案"); }
+    };
+    items.push({name:e.title||"", time:e.updated||0, el:d});
+  });
+  const more=document.createElement("div"); more.className="fitem fmore";
+  more.innerHTML='<span class="ft">從 Supabase 讀取檔案…</span><span class="fd">只讀取,開啟後存成本機副本</span>';
+  more.onclick=showCloudFiles;
+  fileListView(items, more, {fresh, withDel:true, empty:fEmpty("此瀏覽器尚無檔案")});
+}
+document.getElementById("btnSwitch").onclick=()=> isLocal() ? showLocalFiles() : showCloudFiles();
+async function showCloudFiles(){
+  ovTitle.textContent = isLocal() ? "從 Supabase 讀取(本機模式:只讀取)" : "雲端 JSON 檔案";
+  const fresh=!overlay.classList.contains("show");
   filelist.innerHTML='<div class="fd">載入中…</div>'; overlay.classList.add("show");
   try{
-    const rows=await listCloudDocs();
-    filelist.innerHTML = rows.length?"":'<div class="fd">雲端尚無檔案</div>';
+    const rows=await listCloudDocs(), items=[];
     rows.forEach(r=>{
       const d=document.createElement("div"); d.className="fitem";
       d.innerHTML=`<span class="ft">${esc(r.title||"(未命名)")}${doc&&r.id===doc.id?' <span class="fd">· 目前</span>':""}</span><span class="fd">${new Date(r.updated_at).toLocaleString()}</span>`;
       d.onclick=async()=>{
-        if(dirty && !confirm("目前檔案仍有未同步的變更,仍要切換?")) return;
+        if(isLocal()){
+          const e=(await libList()).find(x=>x.id===r.id);
+          if(e && e.dirty && !confirm("這個檔案的本機版本有變更尚未上傳。\n以 Supabase 版本取代本機版本？")) return;
+        }else if(dirty && !confirm("目前檔案仍有未同步的變更,仍要切換?")) return;
         try{
           const row=await fetchCloudDoc(r.id);
           if(row){ loadDoc(row.tree,row.ts); chatReset(); }
           overlay.classList.remove("show");
         }catch{ alert("載入失敗"); }
       };
-      filelist.appendChild(d);
+      items.push({name:r.title||"", time:Date.parse(r.updated_at)||0, el:d});
     });
+    fileListView(items, null, {fresh, empty:fEmpty("雲端尚無檔案")});
   }catch{ filelist.innerHTML='<div class="fd">無法連線 Supabase</div>'; }
-};
+}
 overlay.addEventListener("click",e=>{ if(e.target===overlay) overlay.classList.remove("show"); });
 
+document.querySelectorAll("#storeSeg [data-store]").forEach(b=>b.onclick=()=>setStoreMode(b.dataset.store));
+
+/* ================= docked formatting toolbar ================= */
+let dockId=null;
+const dockEl=document.getElementById("fmtDock"), dockSlot=document.getElementById("fmtSlot"), dockLbl=document.getElementById("fmtLbl");
+function dockToolbar(id,tb){
+  dockId=id;
+  if(dockSlot.firstChild!==tb) dockSlot.replaceChildren(tb);
+  dockEl.classList.add("on");
+  const t=findNode(id); dockLbl.textContent=t?(t.node.name||"(未命名)"):""; dockLbl.title=t?"正在編輯:"+(pathLabel(id)||t.node.name):"";
+}
+function redock(){
+  const c=dockId && treeEl.querySelector(`.node[data-id="${CSS.escape(dockId)}"]>.card`);
+  if(c && c._tb) dockToolbar(dockId,c._tb);
+  else{ dockId=null; dockSlot.replaceChildren(); dockEl.classList.remove("on"); dockLbl.textContent="點進任何文章卡即可使用"; dockLbl.title=""; }
+}
+
 /* ================= panel toggle ================= */
-document.getElementById("panelToggle").onclick=()=>document.getElementById("panel").classList.toggle("hidden");
+const panelEl=document.getElementById("panel"), btnCompact=document.getElementById("btnCompact");
+document.getElementById("panelToggle").onclick=()=>{ panelEl.classList.toggle("hidden"); syncPanelH(); };
+
+/* ================= keep content clear of the panel =================
+   --panelh always equals the panel's real height (it wraps to more lines on narrow windows or with the drawer open),
+   so the page can scroll its last card fully above the panel. */
+const visBottom=()=>innerHeight-(panelEl.classList.contains("hidden")?0:panelEl.offsetHeight)-12;
+let panelH=-1;
+function syncPanelH(){
+  const h=panelEl.classList.contains("hidden")?0:panelEl.offsetHeight;
+  if(h===panelH) return;
+  const grew=h>panelH; panelH=h;
+  document.documentElement.style.setProperty("--panelh",h+"px");
+  if(grew) keepCaretVisible();
+}
+new ResizeObserver(syncPanelH).observe(panelEl);
+addEventListener("resize",syncPanelH);
+function setCompact(on){
+  panelEl.classList.toggle("compact",on);
+  btnCompact.textContent=on?"▴ 展開":"▾ 精簡";
+  btnCompact.title=on?"顯示檔案與樣式列":"只保留層級與格式一行,騰出更多空間";
+  btnCompact.setAttribute("aria-expanded",String(!on));
+  syncPanelH();
+}
+btnCompact.onclick=()=>{ const on=!panelEl.classList.contains("compact"); setCompact(on); try{ localStorage.setItem("sn_panel_compact",on?"1":"0"); }catch{} };
+{ let c=null; try{ c=localStorage.getItem("sn_panel_compact"); }catch{} setCompact(c==="1"); }
+/* scroll just enough to show a node (title row + card) between the top edge and the panel */
+function clearOfPanel(id){
+  const row=rowEl(id); if(!row) return;
+  const card=row.parentElement.querySelector(":scope>.card");
+  const top=row.getBoundingClientRect().top, bot=(card||row).getBoundingClientRect().bottom, vb=visBottom();
+  let d=0;
+  if(bot>vb) d=Math.min(bot-vb, top-12); else if(top<12) d=top-12;     // taller than the view: show its title first
+  if(Math.abs(d)>1) scrollBy({top:d,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+}
+/* while editing, the line being typed never slips behind the panel */
+function keepCaretVisible(){
+  const a=document.activeElement; if(!a || !treeEl.contains(a) || !a.isContentEditable) return;
+  const sel=getSelection(); if(!sel.rangeCount || !a.contains(sel.focusNode)) return;
+  const r=document.createRange(); r.setStart(sel.focusNode,sel.focusOffset); r.collapse(true);
+  let b=r.getClientRects()[0];
+  if(!b){ const n=sel.focusNode.nodeType===1?(sel.focusNode.childNodes[sel.focusOffset]||sel.focusNode):sel.focusNode.parentElement;
+    const e=n.nodeType===1?n:n.parentElement; b=e.getBoundingClientRect(); if(b.height>60) return; }
+  const over=b.bottom+8-visBottom(); if(over>0) scrollBy(0,over);
+}
+let caretRaf=0; const caretSoon=()=>{ cancelAnimationFrame(caretRaf); caretRaf=requestAnimationFrame(keepCaretVisible); };
+treeEl.addEventListener("input",caretSoon);
+treeEl.addEventListener("keyup",e=>{ if(/^(Arrow|Enter|End|Page|Backspace)/.test(e.key)) caretSoon(); });
+treeEl.addEventListener("click",caretSoon);
 
 /* ================= toast ================= */
 const toastEl=document.getElementById("toast"); let toastT=null;
@@ -1084,15 +1332,16 @@ const MODELS=[
   ["claude-fable-5-2","Fable 5.2 — 最強推理,最貴"]
 ];
 const PRICE={"claude-fable-5-2":[8,40],"claude-opus-5-5":[4,20],"claude-sonnet-5-5":[2,10],"claude-haiku-5-5":[0.1,0.5]};
-const aiCfg=Object.assign({provider:"claude",apiKey:"",model:"claude-opus-5-5",effort:"medium",web:false,gemKey:"",gemModel:"gemini-3.1-pro-preview",kiModel:"gemini-4-argon",
+const aiCfg=Object.assign({provider:"claude",apiKey:"",model:"claude-opus-5-5",effort:"medium",web:false,qwenKey:"",qwenModel:"qwen3.7-plus",qwenUrl:"https://dashscope-intl.aliyuncs.com/compatible-mode/v1",gemKey:"",gemModel:"gemini-3.1-pro-preview",kiModel:"gemini-4-argon",
   domains:"",lmUrl:"http://localhost:1234/v1",lmModel:""}, (()=>{ try{ return JSON.parse(localStorage.getItem(AI_LS)||"{}"); }catch{ return {}; } })());
 function saveAiCfg(){ localStorage.setItem(AI_LS, JSON.stringify(aiCfg)); updBadge(); }
 const aiBadge=document.getElementById("aiBadge");
 function updBadge(){
   const m=MODELS.find(x=>x[0]===aiCfg.model);
   const gm=GEM_MODELS.find(x=>x[0]===aiCfg.gemModel);
-  aiBadge.textContent = aiCfg.provider==="local" ? "本地" : aiCfg.provider==="gemini" ? (gm ? gm[1].split(" — ")[0] : aiCfg.gemModel) : (m ? m[1].split(" — ")[0] : aiCfg.model);
-  aiBadge.title = aiCfg.provider==="local" ? `LM Studio · ${aiCfg.lmModel||"(已載入的模型)"} · 資料不離開本機` : aiCfg.provider==="gemini" ? `Gemini API · ${aiCfg.gemModel}` : `Claude API · ${aiCfg.model} · effort ${aiCfg.effort}`;
+  const qm=QWEN_MODELS.find(x=>x[0]===aiCfg.qwenModel);
+  aiBadge.textContent = aiCfg.provider==="local" ? "本地" : aiCfg.provider==="qwen" ? (qm ? qm[1].split(" — ")[0] : aiCfg.qwenModel) : aiCfg.provider==="gemini" ? (gm ? gm[1].split(" — ")[0] : aiCfg.gemModel) : (m ? m[1].split(" — ")[0] : aiCfg.model);
+  aiBadge.title = aiCfg.provider==="local" ? `LM Studio · ${aiCfg.lmModel||"(已載入的模型)"} · 資料不離開本機` : aiCfg.provider==="qwen" ? `Qwen API · ${aiCfg.qwenModel} · ${(QWEN_REGIONS.find(x=>x[0]===aiCfg.qwenUrl)||[0,"自訂端點"])[1].split("—")[0].trim()}` : aiCfg.provider==="gemini" ? `Gemini API · ${aiCfg.gemModel}` : `Claude API · ${aiCfg.model} · effort ${aiCfg.effort}`;
   const bc=document.getElementById("btnChat"); bc.textContent="✦ "+(aiCfg.provider==="local"?"本地 AI":aiName()); bc.title=`開啟 ${aiName()} 對話 (⌘J)`;
   const w=document.getElementById("optWeb"); w.disabled = aiCfg.provider==="local"; w.checked = aiCfg.provider!=="local" && aiCfg.web;
 }
@@ -1174,12 +1423,13 @@ function openAiMenu(anchor, n){
   const r=anchor.getBoundingClientRect();
   aimenu.style.display="block";
   aimenu.style.left=Math.min(r.left, innerWidth-aimenu.offsetWidth-8)+"px";
-  aimenu.style.top=Math.min(r.bottom+4, innerHeight-aimenu.offsetHeight-8)+"px";
+  aimenu.style.top=popTop(r, aimenu.offsetHeight)+"px";
 }
 
 /* ---------- provider calls ---------- */
 function needKey(){
   if(aiCfg.provider==="claude" && !aiCfg.apiKey){ openSettings("請先填入 Claude API key(只存於此瀏覽器)。"); return true; }
+  if(aiCfg.provider==="qwen" && !aiCfg.qwenKey){ openSettings("請先填入 Qwen(阿里雲 Model Studio)API key(只存於此瀏覽器)。"); return true; }
   if(aiCfg.provider==="gemini" && !aiCfg.gemKey){ openSettings("請先填入 Gemini API key(只存於此瀏覽器)。"); return true; }
   return false;
 }
@@ -1201,6 +1451,7 @@ function extractJSON(s){
   throw new Error("模型回傳的不是有效 JSON:\n"+s.slice(0,400));
 }
 async function aiJSON(prompt, schema, signal){
+  if(aiCfg.provider==="qwen") return qwenJSON(prompt, schema, signal);
   if(aiCfg.provider==="gemini") return gemJSON(prompt, schema, signal);
   if(aiCfg.provider==="local"){
     const r=await fetch(`${aiCfg.lmUrl.replace(/\/$/,"")}/chat/completions`,{method:"POST",signal,headers:{"content-type":"application/json"},
@@ -1241,8 +1492,8 @@ const GEM_MODELS=[
 PRICE["gemini-3.1-pro-preview"]=[2,12];
 const GEM_BASE="https://generativelanguage.googleapis.com/v1beta/models/";
 const GEM_JSON_LS="sn_gem_jsonmode";
-function aiName(){ return aiCfg.provider==="gemini"?"Gemini":aiCfg.provider==="local"?"本地模型":"Claude"; }
-function curModel(){ return aiCfg.provider==="gemini"?aiCfg.gemModel:aiCfg.provider==="local"?(aiCfg.lmModel||"local"):aiCfg.model; }
+function aiName(){ return aiCfg.provider==="qwen"?"Qwen":aiCfg.provider==="gemini"?"Gemini":aiCfg.provider==="local"?"本地模型":"Claude"; }
+function curModel(){ return aiCfg.provider==="qwen"?aiCfg.qwenModel:aiCfg.provider==="gemini"?aiCfg.gemModel:aiCfg.provider==="local"?(aiCfg.lmModel||"local"):aiCfg.model; }
 function gemHeaders(){ return {"content-type":"application/json","x-goog-api-key":aiCfg.gemKey}; }
 function gemSystem(){ return {parts:[{text:SYS+"\n\n"+outlineText()}]}; }
 function gemUsage(u){ u=u||{}; const cached=u.cachedContentTokenCount||0;
@@ -1401,6 +1652,91 @@ async function runKeyIdea(n){
   }finally{
     kiRuns.delete(id); renderTree();
   }
+}
+
+
+/* ---------- Qwen (Alibaba Cloud Model Studio, OpenAI-compatible, API key) ---------- */
+/* Browser (CORS) access was tested on 2026-12-23: Singapore accepts calls from web pages and local files; US (Virginia) rejects the preflight for chat requests. */
+const QWEN_REGIONS=[
+  ["https://dashscope-intl.aliyuncs.com/compatible-mode/v1","新加坡(國際)— 建議,已實測瀏覽器可直接調用"],
+  ["https://dashscope-us.aliyuncs.com/compatible-mode/v1","美國(維吉尼亞)— 目前被瀏覽器 CORS 擋下"],
+  ["https://cn-hongkong.dashscope.aliyuncs.com/compatible-mode/v1","香港 — 未實測"],
+  ["https://dashscope.aliyuncs.com/compatible-mode/v1","北京(中國內地)— 未實測"]
+];
+const QWEN_MODELS=[
+  ["qwen3.7-plus","Qwen3.7 Plus — 預設"],
+  ["qwen4-max","Qwen4 Max — 最強旗艦(請先確認你的區域有提供)"],
+  ["qwen3-max","Qwen3 Max — 上一代旗艦"],
+  ["qwen-plus","Qwen Plus — 穩定別名"],
+  ["qwen3.8-flash","Qwen3.8 Flash — 較快較省"]
+];
+const QWEN_JSON_LS="sn_qwen_jsonmode";
+const qwenUrl=()=>String(aiCfg.qwenUrl||QWEN_REGIONS[0][0]).replace(/\/$/,"")+"/chat/completions";
+const qwenIsIntl=()=>/dashscope-intl\./.test(aiCfg.qwenUrl||QWEN_REGIONS[0][0]);
+function qwenHeaders(){ return {"content-type":"application/json","authorization":"Bearer "+aiCfg.qwenKey}; }
+async function qwenError(r){
+  let raw=""; let code=""; try{ const j=await r.json(); code=String((j.error&&j.error.code)||j.code||""); raw=(j.error&&(j.error.message||j.error.code))||j.message||JSON.stringify(j); }catch{}
+  let m=`HTTP ${r.status}${raw?": "+raw:""}`;
+  if(r.status===401||/api.?key|InvalidApiKey/i.test(raw)) m+="\n→ API key 無效,或這個 key 不屬於所選區域(各區域的 key 不能互通)。";
+  else if(/Arrearage|overdue/i.test(code+" "+raw)) m+="\n→ 帳戶欠費:請到阿里雲「費用與成本」增值,稍等餘額更新後再試。";
+  else if(/free.?tier|free quota/i.test(code+" "+raw)) m+="\n→ 免費額度已用完:請在 Model Studio 的模型詳情頁關閉「只用免費額度」,或換一個仍有額度的模型。";
+  else if(/Unpurchased|not purchased|eligible for using/i.test(code+" "+raw)) m+="\n→ 這個帳戶尚未開通模型調用服務(key 與連線都正常):\n  1. 登入 Model Studio 控制台,右上角切換到與上方相同的區域\n  2. 在模型頁按「立即開通」並同意協議\n  3. 確認付款方式有效,而且沒有欠費\n  4. 經銷商帳戶不能購買部分模型,需改用標準主帳戶";
+  else if(r.status===403) m+="\n→ 沒有權限:請確認已開通 Model Studio,並已在該區域的工作空間啟用此模型。";
+  else if(r.status===404||/model.*not.*(exist|found|support)/i.test(raw)) m+="\n→ 所選區域沒有這個模型,請換一個模型 ID。";
+  else if(r.status===429) m+="\n→ 已達用量或速率上限,請稍後再試。";
+  const e=new Error(m); e.status=r.status; e.raw=raw; return e;
+}
+const qwenFetch=(url,opts)=>fetch(url,opts).catch(e=>{
+  if(e.name==="AbortError") throw e;
+  throw new Error("無法連線 Qwen API("+e.message+")。"+(qwenIsIntl()?"請檢查網絡連線,或瀏覽器外掛是否攔截了 aliyuncs.com。":"很可能被 CORS 擋下:實測阿里雲新加坡(國際)區允許瀏覽器直接調用,美國區目前不允許。請在 AI 設定把區域改為新加坡,並使用新加坡區建立的 API key。"));
+});
+function qwenMsgs(messages){
+  return messages.map(m=>({role:m.role,content:typeof m.content==="string"?m.content:(Array.isArray(m.content)?m.content.filter(b=>b&&b.type==="text").map(b=>b.text).join(""):"")}));
+}
+/* JSON output: try strict json_schema, then json_object, then prompt-only; remember what worked */
+async function qwenJSON(prompt,schema,signal){
+  const modes=["schema","object","object-nothink","plain"];
+  const order=[localStorage.getItem(QWEN_JSON_LS)||"schema",...modes].filter((x,i,a)=>a.indexOf(x)===i);
+  let lastErr=null;
+  for(const mode of order){
+    const sys=SYS+"\n\n"+outlineText();
+    const user=prompt+(mode==="schema"?"":"\n\n只輸出符合以下 JSON Schema 的 JSON 物件,不要任何其他文字:\n"+JSON.stringify(schema));
+    const body={model:aiCfg.qwenModel,stream:false,messages:[{role:"system",content:sys},{role:"user",content:user}]};
+    if(mode==="schema") body.response_format={type:"json_schema",json_schema:{name:"result",strict:true,schema}};
+    if(mode==="object"||mode==="object-nothink") body.response_format={type:"json_object"};
+    if(mode!=="object-nothink"&&mode!=="plain") body.enable_thinking=false;
+    const r=await qwenFetch(qwenUrl(),{method:"POST",signal,headers:qwenHeaders(),body:JSON.stringify(body)});
+    if(!r.ok){ const e=await qwenError(r); if(r.status===400 && !/api.?key/i.test(e.raw)){ lastErr=e; continue; } throw e; }
+    try{ localStorage.setItem(QWEN_JSON_LS,mode); }catch{}
+    const j=await r.json(); const ch=j.choices&&j.choices[0];
+    if(!ch) throw new Error("Qwen 沒有回應");
+    if(ch.finish_reason && ch.finish_reason!=="stop") throw new Error(`回應未完成(finish_reason: ${ch.finish_reason})`);
+    return {data:extractJSON(ch.message&&ch.message.content), usage:{input_tokens:j.usage?.prompt_tokens,output_tokens:j.usage?.completion_tokens,cache_read_input_tokens:j.usage?.prompt_tokens_details?.cached_tokens||0}, model:j.model||aiCfg.qwenModel};
+  }
+  throw lastErr||new Error("Qwen 請求失敗");
+}
+async function qwenStream(messages,onUpdate,signal){
+  const base={model:aiCfg.qwenModel,stream:true,stream_options:{include_usage:true},messages:[{role:"system",content:SYS+"\n\n"+outlineText()},...qwenMsgs(messages)]};
+  let useSearch=!!aiCfg.web, r;
+  for(;;){
+    const body=Object.assign({},base); if(useSearch){ body.enable_search=true; body.search_options={enable_source:true}; }
+    r=await qwenFetch(qwenUrl(),{method:"POST",signal,headers:qwenHeaders(),body:JSON.stringify(body)});
+    if(!r.ok){ const e=await qwenError(r); if(useSearch && r.status===400 && !/api.?key/i.test(e.raw)){ useSearch=false; toast("此模型不支援聯網搜尋,已改為不聯網回答"); continue; } throw e; }
+    break;
+  }
+  let text="", thinking=false, finish=null, usage={}; const srcs=[], seen=new Set();
+  const addSrc=x=>{ if(x&&x.url&&!seen.has(x.url)){ seen.add(x.url); srcs.push({url:x.url,title:x.title||x.site_name||x.url}); } };
+  for await (const d of sse(r)){
+    if(d==="[DONE]") break;
+    let ev; try{ ev=JSON.parse(d); }catch{ continue; }
+    if(ev.error) throw new Error(ev.error.message||"Qwen 串流錯誤");
+    const si=ev.search_info||(ev.output&&ev.output.search_info); if(si&&si.search_results) si.search_results.forEach(addSrc);
+    const ch=ev.choices&&ev.choices[0];
+    if(ch){ const dl=ch.delta||{}; if(dl.reasoning_content) thinking=true; if(dl.content){ text+=dl.content; thinking=false; } if(ch.finish_reason) finish=ch.finish_reason; }
+    if(ev.usage) usage={input_tokens:ev.usage.prompt_tokens,output_tokens:ev.usage.completion_tokens,cache_read_input_tokens:ev.usage.prompt_tokens_details?.cached_tokens||0};
+    onUpdate({text:stripThink(text),srcs,thinking:thinking||/<think>(?![\s\S]*<\/think>)/.test(text),searched:useSearch});
+  }
+  return {text:stripThink(text),srcs,usage,finish,searched:useSearch};
 }
 
 /* ---------- review queue ---------- */
@@ -1588,7 +1924,16 @@ async function sendChat(preset){
   const userMsg={role:"user",content};
   try{
     let finalText="", srcs=[], meta="";
-    if(aiCfg.provider==="gemini"){
+    if(aiCfg.provider==="qwen"){
+      const res=await qwenStream([...chatHist,userMsg],(v)=>{
+        const st = v.text ? "" : (v.searched && !v.thinking ? "Qwen 聯網搜尋中…" : "Qwen 思考中…");
+        paint((v.text?md(v.text):"")+(st?`<div class="status"><span class="spin"></span>${esc(st)}</div>`:"")+srcHtml(v.srcs));
+      }, ctl.signal);
+      if(res.finish==="length") toast("回答因長度上限被截斷");
+      finalText=res.text; srcs=res.srcs;
+      meta=costLine(res.usage, aiCfg.qwenModel, 0)+(res.searched?" · 已聯網":"");
+      chatHist.push(userMsg,{role:"assistant",content:finalText});
+    }else if(aiCfg.provider==="gemini"){
       const res=await gemStream([...chatHist,userMsg],(v)=>{
         const st = v.text ? "" : (v.queries.length ? "搜尋中:"+v.queries[v.queries.length-1] : "Gemini 思考中…");
         paint((v.text?md(v.text):"")+(st?`<div class="status"><span class="spin"></span>${esc(st)}</div>`:"")+srcHtml(v.srcs));
@@ -1643,14 +1988,20 @@ async function sendChat(preset){
 /* ---------- settings dialog ---------- */
 const setOverlay=document.getElementById("setOverlay"), setBox=document.getElementById("setBox");
 function openSettings(msg,showProv){
-  const P=showProv||aiCfg.provider, local=P==="local", gem=P==="gemini", cl=!local&&!gem;
+  const P=showProv||aiCfg.provider, local=P==="local", gem=P==="gemini", qw=P==="qwen", cl=!local&&!gem&&!qw;
   setBox.innerHTML=`<h3>✦ AI 設定</h3>${msg?`<div class="hint" style="color:var(--ai)">${esc(msg)}</div>`:""}
-  <div class="frow"><label>引擎</label><div class="seg"><button class="pbtn ${gem?"on":""}" data-p="gemini">Gemini API</button><button class="pbtn ${cl?"on":""}" data-p="claude">Claude API</button><button class="pbtn ${local?"on":""}" data-p="local">本地 LM Studio</button></div></div>
+  <div class="frow"><label>引擎</label><div class="seg"><button class="pbtn ${gem?"on":""}" data-p="gemini">Gemini API</button><button class="pbtn ${qw?"on":""}" data-p="qwen">Qwen API</button><button class="pbtn ${cl?"on":""}" data-p="claude">Claude API</button><button class="pbtn ${local?"on":""}" data-p="local">本地 LM Studio</button></div></div>
   <div id="cfgGemini" style="display:${gem?"block":"none"}">
     <div class="frow"><label>Gemini API key(只存於此瀏覽器 localStorage,不會寫入 Supabase 或匯出檔)</label><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(aiCfg.gemKey)}"></div>
     <div class="frow"><label>模型</label><input class="inp" id="gModel" list="gemModelList" value="${esc(aiCfg.gemModel)}"><datalist id="gemModelList">${GEM_MODELS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join("")}</datalist></div>
     <div class="frow"><label>「關鍵概念」按鈕所用模型(不論主引擎是哪個,這個按鈕都用 Gemini)</label><input class="inp" id="gKiModel" list="gemModelList" value="${esc(kiModel())}"></div>
     <div class="hint">在 Google AI Studio(aistudio.google.com)的「Get API key」建立。注意:Google AI Pro 訂閱不包含 API 用量,API 另外按用量計費(有低額度免費層)。聯網搜尋改用 Google 搜尋接地;Claude 設定中的「白名單」只適用於 Claude。</div>
+  </div>
+  <div id="cfgQwen" style="display:${qw?"block":"none"}">
+    <div class="frow"><label>Qwen API key(阿里雲 Model Studio;只存於此瀏覽器 localStorage,不會寫入 Supabase 或匯出檔)</label><input class="inp" id="qKey" type="password" autocomplete="off" placeholder="sk-…" value="${esc(aiCfg.qwenKey)}"></div>
+    <div class="frow"><label>區域(API key 必須在同一區域建立)</label><select class="inp" id="qUrl">${QWEN_REGIONS.map(r=>`<option value="${r[0]}" ${r[0]===aiCfg.qwenUrl?"selected":""}>${r[1]}</option>`).join("")}${QWEN_REGIONS.some(r=>r[0]===aiCfg.qwenUrl)?"":`<option value="${esc(aiCfg.qwenUrl)}" selected>自訂:${esc(aiCfg.qwenUrl)}</option>`}</select></div>
+    <div class="frow"><label>模型</label><input class="inp" id="qModel" list="qwenModelList" value="${esc(aiCfg.qwenModel)}"><datalist id="qwenModelList">${QWEN_MODELS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join("")}</datalist></div>
+    <div class="hint">在阿里雲 Model Studio 控制台切換到「新加坡」區,於「API Key」頁建立 key。實測新加坡區允許瀏覽器直接調用,美國區目前會被 CORS 擋下。各區域的 key 與模型清單不能互通。聯網搜尋使用 Qwen 內建搜尋;Claude 設定中的「白名單」只適用於 Claude。</div>
   </div>
   <div id="cfgClaude" style="display:${cl?"block":"none"}">
     <div class="frow"><label>API key(只存於此瀏覽器 localStorage,不會寫入 Supabase 或匯出檔)</label><input class="inp" id="cKey" type="password" autocomplete="off" placeholder="sk-ant-…" value="${esc(aiCfg.apiKey)}"></div>
@@ -1667,9 +2018,10 @@ function openSettings(msg,showProv){
   <div class="btns"><button class="pbtn" id="sTest">測試連線</button><button class="pbtn" id="sCancel">取消</button><button class="pbtn ai" id="sSave">儲存</button></div>`;
   setOverlay.classList.add("show");
   let prov=P, touched=!showProv;
-  setBox.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ prov=b.dataset.p; touched=true; setBox.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("on",x===b)); document.getElementById("cfgClaude").style.display=prov==="claude"?"block":"none"; document.getElementById("cfgLocal").style.display=prov==="local"?"block":"none"; document.getElementById("cfgGemini").style.display=prov==="gemini"?"block":"none"; });
+  setBox.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ prov=b.dataset.p; touched=true; setBox.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("on",x===b)); document.getElementById("cfgQwen").style.display=prov==="qwen"?"block":"none"; document.getElementById("cfgClaude").style.display=prov==="claude"?"block":"none"; document.getElementById("cfgLocal").style.display=prov==="local"?"block":"none"; document.getElementById("cfgGemini").style.display=prov==="gemini"?"block":"none"; });
   const collect=()=>({provider:prov,apiKey:document.getElementById("cKey").value.trim(),model:document.getElementById("cModel").value.trim()||"claude-opus-5-5",
     effort:document.getElementById("cEffort").value,domains:document.getElementById("cDomains").value,lmUrl:document.getElementById("lUrl").value.trim()||"http://localhost:1234/v1",lmModel:document.getElementById("lModel").value.trim(),
+    qwenKey:document.getElementById("qKey").value.trim(),qwenModel:document.getElementById("qModel").value.trim()||"qwen3.7-plus",qwenUrl:document.getElementById("qUrl").value,
     gemKey:document.getElementById("gKey").value.trim(),gemModel:document.getElementById("gModel").value.trim()||"gemini-3.1-pro-preview",
     kiModel:document.getElementById("gKiModel").value.trim()||KI_DEFAULT_MODEL});
   document.getElementById("sCancel").onclick=()=>setOverlay.classList.remove("show");
@@ -1747,7 +2099,21 @@ document.addEventListener("keydown",e=>{
   updBadge();
   const savedId=localStorage.getItem("sn_docid");
   let local=null, meta=null, row=null;
+  updStoreUi();
   try{ local=await idbGet("doc"); meta=await idbGet("meta"); }catch{}
+  if(isLocal()){
+    if(local && local.root){
+      doc=local; lastCloudTs=meta&&meta.id===local.id?meta.lastCloudTs??null:null; dirty=!!(meta&&meta.id===local.id&&meta.dirty);
+      if(!doc.settings) doc.settings=freshDoc().settings;
+      localStorage.setItem("sn_docid",doc.id);
+      applySettings(); renderTree(); saveLocal(); setLocalDot();
+    }else{
+      try{ row=await fetchCloudDoc(savedId); }catch{}           // read-only seed for an empty browser
+      if(row && row.tree && row.tree.root) loadDoc(row.tree,row.ts);
+      else{ doc=freshDoc(); localStorage.setItem("sn_docid",doc.id); applySettings(); renderTree(); markDirty(); }
+    }
+    return;
+  }
   try{ row=await fetchCloudDoc(savedId); }catch{}
   if(local && local.root && meta && meta.dirty && meta.id===local.id){
     /* edits made offline (or before a failed sync) are newer than the cloud copy: keep them, then sync with the conflict check */
